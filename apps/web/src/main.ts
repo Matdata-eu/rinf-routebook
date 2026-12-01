@@ -249,7 +249,7 @@ function layersControl(): maplibregl.IControl {
     menu.hidden = !open;
     btn.setAttribute("aria-expanded", String(open));
   };
-  btn.addEventListener("click", () => setOpen(menu.hidden));
+  btn.addEventListener("click", () => setOpen(menu.hidden !== false));
   document.addEventListener("pointerdown", (e) => {
     if (!menu.hidden && !box.contains(e.target as Node)) setOpen(false);
   });
