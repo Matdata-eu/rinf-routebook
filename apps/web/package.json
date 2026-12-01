@@ -19,8 +19,8 @@
     "@routebook/routebook": "workspace:*",
     "@routebook/routing": "workspace:*",
     "@routebook/schematic": "workspace:*",
-    "highs": "^1.15.4",
-    "maplibre-gl": "^6.17.0",
+    "highs": "^1.16.0",
+    "maplibre-gl": "^6.19.0",
     "pmtiles": "^4.5.0"
   },
   "devDependencies": {
