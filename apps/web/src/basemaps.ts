@@ -102,6 +102,11 @@ export interface RuntimeConfig {
   plugins?: string[];
   /** Routing cost model by id, from a plugin (default: the built-in track preference model). */
   costModel?: string;
+  /**
+   * The RINF environments the server has data for (ROUTEBOOK_ENVIRONMENTS), the first the default:
+   * PROD, the published register, and UAT, ERA's acceptance environment. More than one shows the switch.
+   */
+  environments?: Array<{ key: string; label?: string }>;
 }
 
 /**

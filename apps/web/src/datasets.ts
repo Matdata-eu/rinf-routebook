@@ -183,13 +183,17 @@ export function readiness(d: Pick<DatasetInfo, "counts" | "fetchedAt" | "status"
 /** The default public RINF Atlas instance (open source, by Matdata); set `atlasUrl` to false to drop the links. */
 export const DEFAULT_ATLAS_URL = "https://rinf-atlas.matdata.eu";
 
-/** Link to the dataset's graphs in RINF Atlas (`?ds=` takes provider graph IRIs; `era:` shortens the ERA namespace). */
-export function atlasLink(base: string | false | undefined, graphs: Array<Pick<GraphInfo, "graph">> | undefined): string | undefined {
+/**
+ * Link to the dataset's graphs in RINF Atlas, in the same environment (PROD, UAT). Atlas keeps its
+ * state in the URL hash (docs/urls.md there): `env` is the environment key, `ds` the provider graph
+ * IRIs, with `era:` for the ERA namespace.
+ */
+export function atlasLink(base: string | false | undefined, graphs: Array<Pick<GraphInfo, "graph">> | undefined, env = "prod"): string | undefined {
   if (base === false || !graphs?.length) return undefined;
   const root = (base || DEFAULT_ATLAS_URL).replace(/\/$/, "");
   const ds = graphs.map((g) => g.graph.replace(/^http:\/\/data\.europa\.eu\/949\//, "era:")).join(",");
-  // keep the link readable: `:`, `/` and `,` are fine in a query value
-  return `${root}/?ds=${encodeURIComponent(ds).replace(/%3A/g, ":").replace(/%2F/g, "/").replace(/%2C/g, ",")}`;
+  // keep the link readable: `:`, `/` and `,` are fine in a hash value
+  return `${root}/#env=${encodeURIComponent(env)}&ds=${encodeURIComponent(ds).replace(/%3A/g, ":").replace(/%2F/g, "/").replace(/%2C/g, ",")}`;
 }
 
 /** The dataset to open: the URL's, the configured default, then the first one on offer ("nor" when nothing is listed). */

@@ -3,7 +3,8 @@
 #   serve (default)          serve the app; the server runs "routebook sync" next to itself, which fetches
 #                            the datasets in ROUTEBOOK_DATASETS and keeps them current (ROUTEBOOK_SYNC_MINUTES,
 #                            default 60). With ROUTEBOOK_SYNC_MINUTES=0 the datasets that are not in /data
-#                            yet are fetched once, before the server starts.
+#                            yet are fetched once, before the server starts. ROUTEBOOK_ENVIRONMENTS=prod,uat
+#                            adds ERA's acceptance environment (UAT), kept in /data/uat.
 #   routebook <args>         run the CLI, e.g. "routebook fetch --dataset BEL" or "routebook datasets"
 #   anything else            run that command
 set -e
@@ -21,10 +22,17 @@ if [ "${ROUTEBOOK_SYNC_MINUTES:-60}" != "0" ]; then
   fi
   if [ "${ROUTEBOOK_REFRESH:-0}" = "1" ]; then
     echo "ROUTEBOOK_REFRESH=1: fetching ${ROUTEBOOK_DATASETS:-the datasets in the catalogue} again before the server starts..."
-    node apps/cli/dist/index.js sync --once --force || echo "Could not fetch the RINF data; starting with the data that is there." >&2
+    node apps/cli/dist/index.js sync --once --force --env "${ROUTEBOOK_ENVIRONMENTS:-prod}" || echo "Could not fetch the RINF data; starting with the data that is there." >&2
   fi
   exec node scripts/serve.mjs apps/web/dist
 fi
+
+# the other environments (UAT): one pass of the sync fetches what is missing or changed
+for env in $(echo "${ROUTEBOOK_ENVIRONMENTS:-prod}" | tr 'A-Z,' 'a-z '); do
+  [ "$env" = "prod" ] && continue
+  echo "Fetching the RINF $env datasets that are missing or changed..."
+  node apps/cli/dist/index.js sync --once --env "$env" || echo "Could not fetch every RINF $env dataset; starting with the data that is there." >&2
+done
 
 # ROUTEBOOK_DATASETS: space or comma separated, e.g. "NOR" or "NOR,0088", or "all" for every RINF
 # dataset on the endpoint. ROUTEBOOK_REFRESH=1 fetches them again.

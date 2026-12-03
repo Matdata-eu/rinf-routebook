@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
-import { esriLayer, inBounds, loadConfig, pmtilesLayer, loadPrivacy, parseTilePath, privacyPage, publicConfig, substituteEnv, tileBbox3857, upstreamUrl } from "../runtime-config.mjs";
+import { esriLayer, inBounds, loadConfig, parseEnvironments, pmtilesLayer, loadPrivacy, parseTilePath, privacyPage, publicConfig, substituteEnv, tileBbox3857, upstreamUrl } from "../runtime-config.mjs";
 import { byteRange, contentSecurityPolicy, createRateLimiter, createTileCache, health, inlineScriptHashes, startServer, startSync } from "../serve.mjs";
 import { buildStatic } from "../build-static.mjs";
 import { readFile } from "node:fs/promises";
@@ -31,7 +31,17 @@ describe("runtime configuration", () => {
     expect(cfg.basemaps.map((b: { id: string }) => b.id)).toEqual(["ortho", "aerial"]);
     expect(cfg.basemaps[0].tiles[0]).toBe("https://o.test/{z}/{x}/{y}?key=s3cret");
     expect(cfg.basemaps[1].tiles[0]).toContain("token=e%26k");
-    expect(loadConfig({ cwd: join(dir, "none"), log: quiet, env: {} })).toEqual({ basemaps: [], overlays: [] });
+    expect(loadConfig({ cwd: join(dir, "none"), log: quiet, env: {} })).toEqual({ basemaps: [], overlays: [], environments: [{ key: "prod", label: "PROD" }] });
+  });
+
+  it("serves PROD alone unless ROUTEBOOK_ENVIRONMENTS or the file names UAT too", () => {
+    const messages: string[] = [];
+    expect(parseEnvironments(undefined)).toEqual([{ key: "prod", label: "PROD" }]);
+    expect(parseEnvironments("prod, UAT,prod")).toEqual([{ key: "prod", label: "PROD" }, { key: "uat", label: "UAT" }]);
+    expect(parseEnvironments([{ key: "uat", label: "Acceptance" }, "nope"], (m: string) => messages.push(m))).toEqual([{ key: "uat", label: "Acceptance" }]);
+    expect(messages[0]).toContain('"nope"');
+    expect(loadConfig({ cwd: tmpdir(), log: quiet, env: { ROUTEBOOK_ENVIRONMENTS: "prod,uat" } }).environments.map((e: { key: string }) => e.key)).toEqual(["prod", "uat"]);
+    expect(loadConfig({ cwd: tmpdir(), log: quiet, env: { ROUTEBOOK_CONFIG: '{"environments":["uat","prod"]}' } }).environments.map((e: { key: string }) => e.key)).toEqual(["uat", "prod"]);
   });
 
   it("adds a self-hosted PMTiles basemap from ROUTEBOOK_BASEMAP_PMTILES", () => {
@@ -323,6 +333,41 @@ describe("server", () => {
 
     expect(await (await get("/healthz")).json()).toEqual({ ok: true, checkedAt: "2026-10-17T10:00:00Z", datasets: 4, loaded: 1, failed: 1, stale: 1, pending: 1, removed: 1 });
     expect(health([join(data, "web")], { state: () => ({ enabled: true, running: true }) }).sync).toEqual({ enabled: true, running: true });
+  });
+
+  it("serves UAT data from its own folder under uat/, apart from PROD", async () => {
+    const dist = await mkdtemp(join(tmpdir(), "rbdist-"));
+    const data = await mkdtemp(join(tmpdir(), "rbdata-"));
+    await writeFile(join(dist, "index.html"), "<!doctype html>");
+    await mkdir(join(data, "web", "nor"), { recursive: true });
+    await mkdir(join(data, "uat", "web", "nor"), { recursive: true });
+    await mkdir(join(data, "uat", "web", "index"), { recursive: true });
+    await writeFile(join(data, "web", "nor", "meta.json"), JSON.stringify({ country: "NOR", name: "Norway", fetchedAt: "prod", counts: { ops: 1 } }));
+    await writeFile(join(data, "uat", "web", "nor", "meta.json"), JSON.stringify({ country: "NOR", name: "Norway", fetchedAt: "uat", counts: { ops: 2 } }));
+    await writeFile(join(data, "uat", "web", "index", "ops.json"), "{}");
+    const config = { basemaps: [], overlays: [], environments: [{ key: "prod", label: "PROD" }, { key: "uat", label: "UAT" }] };
+    const server = await startServer(dist, 0, "127.0.0.1", { dataDir: data, config });
+    servers.push(server);
+    const get = (p: string) => fetch(`${base(server)}${p}`);
+
+    expect((await (await get("/config.json")).json()).environments).toEqual(config.environments);
+    expect((await (await get("/nor/meta.json")).json()).fetchedAt).toBe("prod");
+    expect((await (await get("/uat/nor/meta.json")).json()).fetchedAt).toBe("uat");
+    expect((await get("/uat/index/ops.json")).status).toBe(200);
+    expect((await get("/index/ops.json")).status).toBe(404);
+    expect((await (await get("/datasets.json")).json()).datasets.map((d: { fetchedAt: string }) => d.fetchedAt)).toEqual(["prod"]);
+    expect((await (await get("/uat/datasets.json")).json()).datasets.map((d: { fetchedAt: string }) => d.fetchedAt)).toEqual(["uat"]);
+    // the app shell and PROD's data are not reachable through uat/, nor UAT's outside its folder
+    expect((await get("/uat/index.html")).status).toBe(404);
+    expect((await get("/uat/../web/nor/meta.json")).status).toBe(404);
+    const h = await (await get("/healthz")).json();
+    expect(h.datasets).toBe(1);
+    expect(h.environments.uat).toMatchObject({ datasets: 1, loaded: 1 });
+
+    // a server that does not serve UAT has nothing under uat/
+    const prodOnly = await startServer(dist, 0, "127.0.0.1", { dataDir: data, config: { basemaps: [], overlays: [] } });
+    servers.push(prodOnly);
+    expect((await fetch(`${base(prodOnly)}/uat/nor/meta.json`)).status).toBe(404);
   });
 
   it("runs the sync only when asked and says when the CLI is missing", () => {

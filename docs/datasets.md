@@ -81,6 +81,10 @@ One check costs about two small requests per dataset (some 70 for the whole endp
 
 `routebook sync --once` does one pass and exits (0 when everything succeeded, 1 when a fetch failed, 2 when the endpoint could not be checked), for a cron job or a CI workflow. `--force` fetches every dataset whether it changed or not (`ROUTEBOOK_REFRESH=1` does that once on start), `--only` and `--skip` narrow the selection, `--minutes` sets the interval for a loop outside the container.
 
+### UAT next to PROD
+
+With `ROUTEBOOK_ENVIRONMENTS=prod,uat` the server starts one `routebook sync --env prod,uat`, which runs each pass for PROD and then for UAT, from ERA's UAT repository (`https://graph.uat.data.test-era.europa.eu/repositories/rinf-plus`) and dataset explorer (`https://rinf.uat.data.test-era.europa.eu/api/v1`) into `data/uat/web/`, with its own catalogue, network index and border links. Nothing is shared between the two folders, so a UAT dataset can be newer, older or missing without touching PROD. See [deployment.md](deployment.md#prod-and-uat).
+
 ## Serving the bundles
 
 `saveWebBundle` writes `.gz` and `.br` next to every part of a bundle (brotli at its highest quality, which is slow and therefore done once at fetch time, not per request). The server sends them as they are when the browser accepts the encoding, and compresses on the fly otherwise. Every file carries a weak `ETag` (size and modification time), so a browser that has a bundle only downloads it again after a new fetch. `datasets.json` and the bundles are `no-cache`: always revalidated, never served stale.
@@ -92,7 +96,7 @@ One check costs about two small requests per dataset (some 70 for the whole endp
   "sync": { "enabled": true, "minutes": 60, "running": true, "restarts": 0, "startedAt": "2026-10-17T09:00:00.000Z" } }
 ```
 
-`ok` says that the server runs; a failed dataset does not make the instance unhealthy, since the previous data stays on offer.
+`ok` says that the server runs; a failed dataset does not make the instance unhealthy, since the previous data stays on offer. With UAT, its counts are under `environments.uat` (same fields, without `ok`).
 
 ## The network index: `data/web/index/`
 

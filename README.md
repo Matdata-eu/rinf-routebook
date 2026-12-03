@@ -83,6 +83,7 @@ The **Drive** tab follows a little train along the route with a heading-up, tilt
 ## Data
 
 - Source: the [ERA knowledge graph](https://graph.data.era.europa.eu/) (`rinf-plus` SPARQL endpoint), ERA ontology v3.3.x. One named graph per infrastructure manager.
+- PROD and UAT: a deployment can also serve ERA's acceptance environment (UAT, ontology v4.0.0 in December 2026) next to the published register, with a PROD / UAT switch as in RINF Atlas (`ROUTEBOOK_ENVIRONMENTS=prod,uat`, see [docs/deployment.md](docs/deployment.md#prod-and-uat)).
 - **Checked in detail: Norway (Bane NOR)**, see [docs/data-coverage-norway.md](docs/data-coverage-norway.md). Other countries can be fetched the same way; how well they route depends on how complete their micro topology is in RINF. Reports for other countries are very welcome.
 
 ### Known data gaps

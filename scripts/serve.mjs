@@ -8,6 +8,8 @@
 // ROUTEBOOK_BASEMAP_DIR (default <data>/basemap: a self-hosted basemap, served at basemap/),
 // ROUTEBOOK_PLUGINS_DIR (default <data>/plugins: plugin modules for config `plugins`, served at plugins/),
 // ROUTEBOOK_SYNC_MINUTES (> 0 runs `routebook sync` next to the server, keeping the data current),
+// ROUTEBOOK_ENVIRONMENTS (RINF environments to serve and sync, default prod; "prod,uat" adds ERA's
+// acceptance environment from <data>/uat/web, served under uat/),
 // ROUTEBOOK_TILE_RATE (proxied tiles per minute per client, default 1200, 0 = no limit),
 // ROUTEBOOK_TILE_CACHE_MB (memory for proxied tiles, default 64, 0 = none), ROUTEBOOK_TRUST_PROXY
 // (1: take the client address from X-Forwarded-For, for a server behind a reverse proxy),
@@ -134,9 +136,11 @@ export function listDatasets(dirs) {
   return { version: 2, ...catalogue, datasets };
 }
 
-/** The dataset entries alone (the bundles the app can load). */
-/** What `GET /healthz` answers: the catalogue's state, for monitoring; `ok` is whether the server runs. */
-export function health(dirs, sync) {
+/**
+ * What `GET /healthz` answers: the catalogue's state, for monitoring; `ok` is whether the server runs.
+ * `others` adds the state of the other environments' catalogues ({ uat: [dirs] }) under `environments`.
+ */
+export function health(dirs, sync, others = {}) {
   const { checkedAt, datasets } = listDatasets(dirs);
   const count = (status) => datasets.filter((d) => (d.status ?? "loaded") === status).length;
   return {
@@ -148,10 +152,12 @@ export function health(dirs, sync) {
     stale: count("stale"),
     pending: count("pending"),
     removed: count("removed"),
+    ...(Object.keys(others).length ? { environments: Object.fromEntries(Object.entries(others).map(([key, d]) => [key, health(d)]).map(([key, { ok, ...rest }]) => [key, rest])) } : {}),
     ...(sync ? { sync: sync.state() } : {}),
   };
 }
 
+/** The dataset entries alone (the bundles the app can load). */
 export function datasetEntries(dirs) {
   return listDatasets(dirs).datasets;
 }
@@ -373,9 +379,9 @@ export function startServer(dir, port = 4173, host = "127.0.0.1", opts = {}) {
  * Run `routebook sync` as a child process for as long as the server runs: it keeps the data in
  * the data folder current (see docs/datasets.md). Restarted a minute after it exits, stopped with
  * the server. `minutes` <= 0 runs nothing.
- * @param {{ minutes?: number, cli?: string, log?: (message: string) => void, env?: NodeJS.ProcessEnv }} [opts]
+ * @param {{ minutes?: number, cli?: string, log?: (message: string) => void, env?: NodeJS.ProcessEnv, environments?: string[] }} [opts]
  */
-export function startSync({ minutes = 0, cli = defaultCli(), log = console.error, env = process.env } = {}) {
+export function startSync({ minutes = 0, cli = defaultCli(), log = console.error, env = process.env, environments = ["prod"] } = {}) {
   const state = { running: false, restarts: 0 };
   if (!(minutes > 0)) return { state: () => ({ enabled: false }), stop() {} };
   if (!cli || !existsSync(cli)) {
@@ -387,7 +393,8 @@ export function startSync({ minutes = 0, cli = defaultCli(), log = console.error
   let timer;
   const start = () => {
     if (stopped) return;
-    child = spawn(process.execPath, [...process.execArgv, cli, "sync", "--minutes", String(minutes)], { stdio: "inherit", env });
+    // one process for every environment: it checks them one after the other, so two large fetches never overlap
+    child = spawn(process.execPath, [...process.execArgv, cli, "sync", "--minutes", String(minutes), "--env", environments.join(",")], { stdio: "inherit", env });
     state.running = true;
     state.startedAt = new Date().toISOString();
     delete state.exitCode;
@@ -408,7 +415,7 @@ export function startSync({ minutes = 0, cli = defaultCli(), log = console.error
     clearTimeout(timer);
     child?.kill("SIGTERM");
   };
-  return { state: () => ({ enabled: true, minutes, ...state }), stop };
+  return { state: () => ({ enabled: true, minutes, environments, ...state }), stop };
 }
 
 /** apps/cli/dist/index.js next to this script's repository, as laid out in the image and the checkout. */
@@ -442,11 +449,19 @@ function precompressed(path, stat, acceptEncoding) {
 /** The request handler, also used as middleware by the Vite dev server (`next` for anything it doesn't serve). */
 export function createHandler(dir, opts = {}) {
   const root = resolve(dir);
-  const dataWeb = resolve(opts.dataDir ?? process.env.ROUTEBOOK_DATA_DIR ?? "data", "web");
+  const dataBase = resolve(opts.dataDir ?? process.env.ROUTEBOOK_DATA_DIR ?? "data");
+  const dataWeb = join(dataBase, "web");
   const basemapDir = resolve(opts.basemapDir ?? process.env.ROUTEBOOK_BASEMAP_DIR ?? join(opts.dataDir ?? process.env.ROUTEBOOK_DATA_DIR ?? "data", "basemap"));
   const pluginsDir = resolve(opts.pluginsDir ?? process.env.ROUTEBOOK_PLUGINS_DIR ?? join(opts.dataDir ?? process.env.ROUTEBOOK_DATA_DIR ?? "data", "plugins"));
   const roots = [dataWeb, root];
   const config = opts.config ?? loadConfig();
+  // the other RINF environments (UAT): their data from <data>/<key>/web, served under <key>/ and never mixed with PROD's
+  const otherEnvs = new Map((config.environments ?? []).filter((e) => e.key !== "prod").map((e) => [e.key, [join(dataBase, e.key, "web")]]));
+  /** The environment a request path is for, with the path inside it; undefined for PROD (the root). */
+  const scoped = (p) => {
+    const m = /^\/([a-z]+)(\/.*)$/.exec(p);
+    return m && otherEnvs.has(m[1]) ? { key: m[1], roots: otherEnvs.get(m[1]), rest: m[2] } : undefined;
+  };
   const browserConfig = publicConfig(config);
   const proxied = proxiedLayers(config);
   const sync = opts.sync;
@@ -482,8 +497,9 @@ export function createHandler(dir, opts = {}) {
       res.writeHead(405, SECURITY).end();
       return;
     }
-    if (p.endsWith("/healthz")) return json(res, health(roots, sync));
+    if (p.endsWith("/healthz")) return json(res, health(roots, sync, Object.fromEntries(otherEnvs)));
     if (p.endsWith("/config.json")) return json(res, browserConfig);
+    for (const [key, dirs] of otherEnvs) if (p.endsWith(`/${key}/datasets.json`)) return json(res, listDatasets(dirs));
     if (p.endsWith("/datasets.json")) return json(res, listDatasets(roots));
     if (p.endsWith("/privacy.html") && config.privacy?.html) {
       res.writeHead(200, { "Content-Type": TYPES[".html"], "Cache-Control": "no-cache", ...SECURITY, ...cspFor() });
@@ -500,9 +516,11 @@ export function createHandler(dir, opts = {}) {
     if (bm) return serveBasemapFile(req, res, basemapDir, bm[1]);
     // plugin modules (config `plugins`): from their own folder, so that a deployment adds them without rebuilding the app
     const plugin = /\/plugins\/(.+)$/.exec(p);
-    if (next && !plugin) return next();
+    // another environment's data: always from its own folder (the dev server's public folder is PROD's)
+    const other = plugin ? undefined : scoped(p);
+    if (next && !plugin && !other) return next();
 
-    const path = plugin ? findFile([pluginsDir], `/${plugin[1]}`) : findFile(roots, p);
+    const path = plugin ? findFile([pluginsDir], `/${plugin[1]}`) : other ? findFile(other.roots, other.rest) : findFile(roots, p);
     if (!path) {
       res.writeHead(404, { "Content-Type": "text/plain", ...SECURITY }).end("Not found");
       return;
@@ -568,9 +586,11 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   const port = Number(process.argv[3] ?? process.env.PORT ?? 4173);
   const host = process.env.HOST ?? "127.0.0.1";
   const minutes = Number(process.env.ROUTEBOOK_SYNC_MINUTES ?? 0);
-  const sync = startSync({ minutes });
-  const server = await startServer(dir, port, host, { sync });
-  console.log(`Routebook: http://${host === "0.0.0.0" ? "localhost" : host}:${port}/  (serving ${resolve(dir)}${minutes > 0 ? `, syncing the RINF data every ${minutes} min` : ""}, Ctrl+C to stop)`);
+  const config = loadConfig();
+  const environments = config.environments.map((e) => e.key);
+  const sync = startSync({ minutes, environments });
+  const server = await startServer(dir, port, host, { sync, config });
+  console.log(`Routebook: http://${host === "0.0.0.0" ? "localhost" : host}:${port}/  (serving ${resolve(dir)}${environments.length > 1 ? `, RINF ${config.environments.map((e) => e.label).join(" and ")}` : ""}${minutes > 0 ? `, syncing the RINF data every ${minutes} min` : ""}, Ctrl+C to stop)`);
   const shutdown = () => {
     sync.stop();
     server.close(() => process.exit(0));

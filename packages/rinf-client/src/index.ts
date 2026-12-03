@@ -7,4 +7,5 @@ export { saveSnapshot, loadSnapshot, saveWebBundle, swapDirectory, compressPart,
 export * from "./sync.js";
 export * from "./network-index.js";
 export * from "./era.js";
+export * from "./environments.js";
 export * from "./compact.js";

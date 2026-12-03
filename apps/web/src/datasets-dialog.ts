@@ -16,6 +16,8 @@ export interface DatasetsDialogOptions {
   borders?: NetworkBordersIndex;
   /** Operational points with a position on the track network, per dataset (from the network index). */
   routable?: Record<string, number>;
+  /** The RINF environment shown (PROD, UAT): named in the dialog and passed on to the Atlas links. */
+  environment?: { key: string; label: string };
   /** Called when the user opens another dataset. */
   onOpen: (id: string | undefined) => void;
 }
@@ -109,12 +111,12 @@ function render(catalogue: DatasetCatalogue, opts: DatasetsDialogOptions): void 
       : undefined;
     const canOpen = loadable([d]).length > 0;
     const ready = readiness(d, opts.routable?.[d.id]);
-    const atlas = atlasLink(opts.atlasUrl, graphs);
+    const atlas = atlasLink(opts.atlasUrl, graphs, opts.environment?.key);
     const actions = h(
       "td",
       { class: "ds-actions" },
       canOpen ? h("button", { type: "button", class: "btn small", text: d.id === opts.current ? "Shown" : "Show", disabled: d.id === opts.current, title: `Show only the ${d.name} network on the map and in the search` }) : undefined,
-      atlas ? h("a", { class: "btn small", href: atlas, target: "_blank", rel: "noopener", text: "Atlas", title: "Browse this dataset in RINF Atlas" }) : undefined,
+      atlas ? h("a", { class: "btn small", href: atlas, target: "_blank", rel: "noopener", text: "Atlas", title: `Browse this dataset in RINF Atlas${opts.environment && opts.environment.key !== "prod" ? ` (${opts.environment.label})` : ""}` }) : undefined,
     );
     actions.querySelector("button")?.addEventListener("click", () => {
       dialog?.close();
@@ -178,9 +180,15 @@ export function openDatasetsDialog(catalogue: DatasetCatalogue, opts: DatasetsDi
     close.addEventListener("click", () => dialog!.close());
     const checked = catalogue.checkedAt ? `Last checked against ERA ${fmtDate(catalogue.checkedAt, true)}` : "When ERA was last checked is not recorded";
     const endpoint = catalogue.endpoint ?? catalogue.datasets.find((d) => d.endpoint)?.endpoint;
+    const env = opts.environment && opts.environment.key !== "prod" ? opts.environment : undefined;
     dialog.append(
-      h("header", { class: "ds-head" }, h("h2", { id: "ds-title", text: "RINF datasets" }), search, close),
-      h("p", { class: "ds-intro muted" }, `Each network is one or more RINF datasets, published by ERA for an infrastructure manager and fetched by this Routebook. ${checked}${endpoint ? `, endpoint ${endpoint.replace(/^https?:\/\//, "")}` : ""}.`),
+      h("header", { class: "ds-head" }, h("h2", { id: "ds-title" }, "RINF datasets", env ? h("span", { class: "ds-env", text: env.label }) : undefined), search, close),
+      h(
+        "p",
+        { class: "ds-intro muted" },
+        env ? `${env.label} is ERA's acceptance environment: infrastructure managers test their uploads there and ERA tries the next version of the ontology, so this data is not the published register. ` : "",
+        `Each network is one or more RINF datasets, published by ERA for an infrastructure manager and fetched by this Routebook. ${checked}${endpoint ? `, endpoint ${endpoint.replace(/^https?:\/\//, "")}` : ""}.`,
+      ),
       h("div", { class: "ds-body" }),
     );
     dialog.addEventListener("click", (e) => {
