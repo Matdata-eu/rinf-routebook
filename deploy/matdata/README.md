@@ -4,7 +4,7 @@ This folder is the configuration of the public demo that [Matdata](https://matda
 
 | File | What |
 |---|---|
-| `docker-compose.yml` | the image from `ghcr.io/matdata-eu/rinf-routebook`, every dataset (`ROUTEBOOK_DATASETS=all`) kept current by the hourly sync, a bigger heap for the largest networks, the data in a volume, the port bound to localhost for the reverse proxy |
+| `docker-compose.yml` | the image from `ghcr.io/matdata-eu/rinf-routebook`, every dataset (`ROUTEBOOK_DATASETS=all`) of PROD and of UAT (`ROUTEBOOK_ENVIRONMENTS=prod,uat`, the PROD / UAT switch) kept current by the hourly sync, a bigger heap for the largest networks, the data in a volume, the port bound to localhost for the reverse proxy |
 | `config.json` | title, Esri World Imagery as the default background (`aerial`, through the tile proxy with the key from `.env`), the disclaimer naming Matdata, the privacy statement, the links into RINF Atlas |
 | `privacy.html` | the privacy statement: Matdata as publisher and host, the map providers, no tracking |
 | `.env.example` | `ESRI_API_KEY` and the host port |

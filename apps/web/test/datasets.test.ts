@@ -71,8 +71,9 @@ describe("datasets", () => {
 
   it("links a dataset's graphs to RINF Atlas", () => {
     const graphs = [{ graph: "http://data.europa.eu/949/graph/0076" }, { graph: "http://data.europa.eu/949/graph/0084" }];
-    expect(atlasLink(undefined, graphs)).toBe("https://rinf-atlas.matdata.eu/?ds=era:graph/0076,era:graph/0084");
-    expect(atlasLink("https://atlas.example.org/", graphs.slice(0, 1))).toBe("https://atlas.example.org/?ds=era:graph/0076");
+    expect(atlasLink(undefined, graphs)).toBe("https://rinf-atlas.matdata.eu/#env=prod&ds=era:graph/0076,era:graph/0084");
+    expect(atlasLink("https://atlas.example.org/", graphs.slice(0, 1))).toBe("https://atlas.example.org/#env=prod&ds=era:graph/0076");
+    expect(atlasLink(undefined, graphs.slice(0, 1), "uat")).toBe("https://rinf-atlas.matdata.eu/#env=uat&ds=era:graph/0076");
     expect(atlasLink(false, graphs)).toBeUndefined();
     expect(atlasLink(undefined, [])).toBeUndefined();
   });

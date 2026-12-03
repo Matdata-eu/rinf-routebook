@@ -6,7 +6,7 @@
 //   1. the file in ROUTEBOOK_CONFIG_FILE (default: config.json in the working directory, if present)
 //   2. ROUTEBOOK_CONFIG: the same JSON in an environment variable (its keys replace the file's)
 //   3. shorthands: ROUTEBOOK_TITLE, ROUTEBOOK_DEFAULT_DATASET, ROUTEBOOK_DEFAULT_BASEMAP, ESRI_API_KEY,
-//      ROUTEBOOK_BASEMAP_PMTILES, ROUTEBOOK_PRIVACY_URL, ROUTEBOOK_PRIVACY_FILE
+//      ROUTEBOOK_BASEMAP_PMTILES, ROUTEBOOK_PRIVACY_URL, ROUTEBOOK_PRIVACY_FILE, ROUTEBOOK_ENVIRONMENTS
 //
 // Strings may contain ${VAR} or ${VAR:-default}: they are replaced by environment variables,
 // so keys can stay out of the config file. A layer with "proxy": true is fetched by the server,
@@ -28,6 +28,35 @@ export function substituteEnv(value, env = process.env, missing = new Set()) {
   if (Array.isArray(value)) return value.map((v) => substituteEnv(v, env, missing));
   if (value && typeof value === "object") return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, substituteEnv(v, env, missing)]));
   return value;
+}
+
+/**
+ * The RINF environments a deployment can serve (packages/rinf-client/src/environments.ts has their
+ * endpoints): PROD, the published register, from <data>/web at the root; UAT, ERA's acceptance
+ * environment, from <data>/uat/web under uat/.
+ */
+export const ENVIRONMENT_LABELS = { prod: "PROD", uat: "UAT" };
+
+/**
+ * The environments to serve, from ROUTEBOOK_ENVIRONMENTS or config `environments` ("prod,uat", a list of
+ * keys, or of { key, label }): known keys only, without duplicates, the first one the app's default.
+ * PROD alone when nothing is set.
+ */
+export function parseEnvironments(value, log = console.warn) {
+  const items = typeof value === "string" ? value.split(/[,\s]+/) : Array.isArray(value) ? value : [];
+  const out = [];
+  for (const item of items) {
+    const key = String(typeof item === "object" && item ? item.key : item ?? "").trim().toLowerCase();
+    if (!key) continue;
+    if (!(key in ENVIRONMENT_LABELS)) {
+      log(`Routebook configuration: unknown RINF environment "${key}" skipped (${Object.keys(ENVIRONMENT_LABELS).join(", ")}).`);
+      continue;
+    }
+    if (out.some((e) => e.key === key)) continue;
+    const label = typeof item === "object" && item && typeof item.label === "string" && item.label.trim() ? item.label.trim() : ENVIRONMENT_LABELS[key];
+    out.push({ key, label });
+  }
+  return out.length ? out : [{ key: "prod", label: ENVIRONMENT_LABELS.prod }];
 }
 
 const ESRI_ATTRIBUTION = 'Powered by <a href="https://www.esri.com">Esri</a> · Sources: Esri, Maxar, Earthstar Geographics, and the GIS User Community';
@@ -87,6 +116,7 @@ export function loadConfig({ env = process.env, cwd = process.cwd(), log = conso
   if (env.ROUTEBOOK_TITLE) config.title = env.ROUTEBOOK_TITLE;
   if (env.ROUTEBOOK_DEFAULT_DATASET) config.defaultDataset = env.ROUTEBOOK_DEFAULT_DATASET;
   if (env.ROUTEBOOK_DEFAULT_BASEMAP) config.defaultBasemap = env.ROUTEBOOK_DEFAULT_BASEMAP;
+  config.environments = parseEnvironments(env.ROUTEBOOK_ENVIRONMENTS?.trim() ? env.ROUTEBOOK_ENVIRONMENTS : config.environments, log);
   const basemaps = Array.isArray(config.basemaps) ? [...config.basemaps] : [];
   if (env.ROUTEBOOK_BASEMAP_PMTILES?.trim() && !basemaps.some((b) => b?.type === "pmtiles")) basemaps.unshift(pmtilesLayer(env.ROUTEBOOK_BASEMAP_PMTILES.trim()));
   if (env.ESRI_API_KEY?.trim() && !basemaps.some((b) => b?.id === "aerial")) basemaps.push(esriLayer(env.ESRI_API_KEY.trim()));

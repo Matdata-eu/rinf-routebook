@@ -121,6 +121,17 @@ a:hover { color: var(--brand-strong); }
 .theme-toggle svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
 .theme-toggle .ic-sun, :root[data-theme="dark"] .theme-toggle .ic-moon { display: none; }
 :root[data-theme="dark"] .theme-toggle .ic-sun { display: block; }
+/* RINF environment switch (PROD / UAT), as in RINF Atlas: only with more than one; amber while not on PROD */
+.env { display: inline-flex; margin: 0 var(--space-2) 28px calc(-1 * var(--space-4)); }
+.env[hidden] { display: none; }
+.env select {
+  min-height: 34px; padding: 0 var(--space-6) 0 var(--space-3); font: inherit; font-size: 14px; font-weight: 600; letter-spacing: 0.04em;
+  color: var(--ink-muted); background-color: var(--surface-raised); border: 1px solid var(--line-strong); border-radius: var(--radius-pill); cursor: pointer;
+}
+.env select:hover { color: var(--ink); }
+body:not([data-env="prod"]) .env select { color: var(--amber-ink); background-color: var(--amber-soft); border-color: var(--amber); }
+.ds-env { display: inline-block; margin-left: var(--space-2); padding: 2px var(--space-2); border-radius: var(--radius-pill); font-size: 14px; font-weight: 600; letter-spacing: 0.04em; vertical-align: middle; color: var(--amber-ink); background: var(--amber-soft); border: 1px solid var(--amber); }
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
 /* one row on wide screens: the fields shrink, the buttons never drop to a line of their own */
 .query { display: flex; flex-direction: column; flex: 1 1 560px; min-width: 0; }
 .picker { display: flex; flex-wrap: nowrap; align-items: end; gap: var(--space-2) var(--space-3); min-width: 0; }
@@ -132,7 +143,7 @@ a:hover { color: var(--brand-strong); }
   .picker .field:has(#dataset) { grid-column: 1 / -1; }
   .field { min-width: 0; }
   .brand { margin-bottom: 0; }
-  .btn.chip, .btn.icon.round-toggle, .btn.theme-toggle { margin-bottom: 0; }
+  .btn.chip, .btn.icon.round-toggle, .btn.theme-toggle, .env { margin-bottom: 0; }
 }
 .field { position: relative; display: flex; flex-direction: column; flex: 1 1 200px; min-width: 120px; }
 .field label { font-size: 14px; line-height: 22px; font-weight: 500; color: var(--ink-muted); }

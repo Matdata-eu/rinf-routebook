@@ -33,6 +33,7 @@ import { renderBrand } from "./brand.js";
 import { loadPlugins, showOverlays } from "./plugins.js";
 import { extendRoutebook, overlayLayers } from "@routebook/core-extensions";
 import { openHelp } from "./help.js";
+import { dataBase, describeEnvironment, environmentsOf, pickEnvironment } from "./environment.js";
 import { currentTheme, followSystemTheme, mapColors, onThemeChange, setTheme, themedRasterPaint } from "./theme.js";
 
 // MapLibre 6 loads its worker from a file next to its module: point it at the copy Vite emits
@@ -40,8 +41,15 @@ maplibregl.setWorkerUrl(maplibreWorkerUrl);
 
 const params = new URLSearchParams(location.search);
 const BASE = import.meta.env.BASE_URL;
-// runtime configuration (config.json, written by the server from its settings) and the datasets on offer
-const [CONFIG, CATALOGUE] = await Promise.all([loadRuntimeConfig(`${BASE}config.json`), loadCatalogue(`${BASE}datasets.json`)]);
+// runtime configuration (config.json, written by the server from its settings)
+const CONFIG = await loadRuntimeConfig(`${BASE}config.json`);
+/** The RINF environments the server has (PROD, UAT) and the one shown: `?env=`, else the server's default. */
+const ENVS = environmentsOf(CONFIG);
+const ENV = pickEnvironment(ENVS, params.get("env"));
+/** The shown environment's data: the base for PROD, uat/ for UAT. */
+const DATA = dataBase(BASE, ENV);
+// the datasets on offer in that environment
+const CATALOGUE = await loadCatalogue(`${DATA}datasets.json`);
 const DATASETS = loadable(CATALOGUE.datasets);
 // plugins named in config.json: loaded once, before anything is routed (a broken one is skipped)
 const PLUGINS = await loadPlugins(CONFIG.plugins, new URL(BASE, location.href).href);
@@ -584,6 +592,7 @@ function writeUrl(): void {
   if (layers !== defaultLayers) url.searchParams.set("layers", layers);
   else url.searchParams.delete("layers");
   url.searchParams.delete("country");
+  setParam(url, "env", ENV !== ENVS[0] ? ENV.key : undefined);
   // the filter, when it is not what the app would pick on its own
   const own = pickFilter(DATASETS, null, CONFIG.defaultDataset);
   if (FILTER !== own) url.searchParams.set("dataset", FILTER ?? "all");
@@ -643,7 +652,7 @@ function loadEngine(id: string): Promise<{ engine: RouteEngine; bundle: Bundle }
   if (have) return Promise.resolve(have);
   let pending = loading.get(id);
   if (!pending) {
-    pending = loadBundle(`${BASE}${id}`)
+    pending = loadBundle(`${DATA}${id}`)
       .then((bundle) => {
         const loaded = { engine: new RouteEngine(bundle.snapshot, engineOpts(bundle)), bundle };
         // keep the browser's memory in check: drop the datasets loaded longest ago, never the route's
@@ -996,7 +1005,7 @@ function intro(): HTMLElement {
     examples.forEach((e, i) => {
       if (i) p.append(" · ");
       const a = document.createElement("a");
-      const q = new URLSearchParams({ ...(DATASETS.length > 1 ? { dataset: e.dataset } : {}), from: e.from, to: e.to });
+      const q = new URLSearchParams({ ...(ENV !== ENVS[0] ? { env: ENV.key } : {}), ...(DATASETS.length > 1 ? { dataset: e.dataset } : {}), from: e.from, to: e.to });
       a.href = `?${q}`;
       a.textContent = e.label ?? `${e.from} → ${e.to}`;
       p.append(a);
@@ -1162,6 +1171,8 @@ if (CONFIG.title) {
   document.title = CONFIG.title;
   renderBrand($("brand"), CONFIG.title);
 }
+// a tab, a bookmark or a print of UAT data must not pass for the published register
+if (ENV.key !== "prod") document.title = `${document.title} (${ENV.label})`;
 followSystemTheme();
 const themeBtn = $("theme");
 function syncThemeButton(): void {
@@ -1213,6 +1224,28 @@ function buildDatasetPicker(): void {
   select.onchange = () => openDataset(select.value === "all" ? undefined : select.value);
 }
 buildDatasetPicker();
+
+/**
+ * The environment switch next to the brand, as in RINF Atlas, when the server has more than one
+ * (PROD and UAT). Another environment is other data from the start, so switching reloads the app;
+ * the route and the view stay, as operational points keep their codes in both.
+ */
+function buildEnvironmentSwitch(): void {
+  document.body.dataset.env = ENV.key;
+  if (ENVS.length < 2) return;
+  const select = $<HTMLSelectElement>("env-select");
+  select.replaceChildren(...ENVS.map((e) => Object.assign(document.createElement("option"), { value: e.key, textContent: e.label, title: describeEnvironment(e), selected: e === ENV })));
+  select.title = describeEnvironment(ENV);
+  select.closest<HTMLElement>(".env")!.hidden = false;
+  select.onchange = () => {
+    const url = new URL(location.href);
+    if (select.value === ENVS[0]!.key) url.searchParams.delete("env");
+    else url.searchParams.set("env", select.value);
+    url.searchParams.delete("play");
+    location.assign(url);
+  };
+}
+buildEnvironmentSwitch();
 
 /**
  * Limit the map and the search to one dataset (undefined: all). With an index this is a filter; a data
@@ -1285,7 +1318,7 @@ function buildDatasetsButton(): void {
       btn.append(" ", warn);
     }
   }
-  btn.onclick = () => openDatasetsDialog(CATALOGUE, { ...(currentId ? { current: currentId } : {}), ...(network ? { borders: network.borders } : {}), routable, atlasUrl: CONFIG.atlasUrl, onOpen: openDataset });
+  btn.onclick = () => openDatasetsDialog(CATALOGUE, { ...(currentId ? { current: currentId } : {}), ...(network ? { borders: network.borders } : {}), routable, atlasUrl: CONFIG.atlasUrl, environment: ENV, onOpen: openDataset });
 }
 
 /** Operational points with a position on the track network, per dataset, from the network index. */
@@ -1319,15 +1352,16 @@ function updateProvenance(dataset: string | string[] | undefined = FILTER): void
       imName: listed?.imName ?? loaded?.imName,
     };
   }).filter((l): l is { text: string; imName: string | undefined } => !!l);
+  const envNote = ENV.key !== "prod" ? `RINF ${ENV.label}, ERA's acceptance environment · ` : "";
   if (lines.length) {
     // one line per dataset the route runs through, in travel order
-    $("meta").textContent = lines.map((l) => l.text).join(" · ");
+    $("meta").textContent = envNote + lines.map((l) => l.text).join(" · ");
     const ims = [...new Set(lines.map((l) => l.imName).filter((n): n is string => !!n))];
     $("rinf-credit").textContent = rinfAttribution(credit(ims.length ? ims.join(", ") : undefined), { html: false });
   } else {
     const withData = DATASETS.length;
     const latest = CATALOGUE.datasets.map((d) => d.publishedAt).filter((d): d is string => !!d).sort().at(-1);
-    $("meta").textContent = `${withData} RINF dataset${withData === 1 ? "" : "s"}${latest ? `, ERA publications up to ${fmtDate(latest)}` : ""}${CATALOGUE.checkedAt ? `, checked ${fmtDate(CATALOGUE.checkedAt, true)}` : ""}`;
+    $("meta").textContent = `${envNote}${withData} RINF dataset${withData === 1 ? "" : "s"}${latest ? `, ERA publications up to ${fmtDate(latest)}` : ""}${CATALOGUE.checkedAt ? `, checked ${fmtDate(CATALOGUE.checkedAt, true)}` : ""}`;
     $("rinf-credit").textContent = rinfAttribution(credit(network ? imNamesOf(network) : undefined), { html: false });
   }
 }
@@ -1348,10 +1382,12 @@ const stylePromise = new Promise<void>((resolve) => {
 
 /** The network index, or, for a data folder without one, the one bundle it holds (the old single-dataset mode). */
 async function loadIndexOrBundle(): Promise<Network> {
-  const indexed = await loadNetwork(BASE);
+  const indexed = await loadNetwork(DATA);
   if (indexed && indexed.ops.length) return indexed;
+  // another environment has no bundle of its own to fall back on until its first sync is done
+  if (ENV !== ENVS[0] && !DATASETS.length) throw new Error(`This RouteBook has no RINF ${ENV.label} data yet. Switch back to ${ENVS[0]!.label} for now.`);
   const id = pickDataset(DATASETS, FILTER ?? params.get("dataset") ?? params.get("country"), CONFIG.defaultDataset);
-  const bundle = await loadBundle(`${BASE}${id}`);
+  const bundle = await loadBundle(`${DATA}${id}`);
   engines.set(id, { engine: new RouteEngine(bundle.snapshot, engineOpts(bundle)), bundle });
   FILTER = id;
   return networkFromBundle(id, bundle.snapshot);

@@ -103,6 +103,7 @@ export function openHelp(opts: { onDatasets?: () => void } = {}): void {
           false,
           ["RouteBook keeps a copy of each RINF dataset and checks ERA regularly for new publications. The ", b("Datasets"), " dialog says when each was published by ERA and fetched here, and whether the last update worked."],
           ["The footer and the printed routebook name the RINF publication the route was made from."],
+          ["Where the server offers it, the ", b("PROD"), " / ", b("UAT"), " switch next to the name shows ERA's acceptance environment (UAT) instead of the published register (PROD): infrastructure managers test their uploads there and ERA tries the next version of the ontology. UAT data is marked amber, in the title and the footer."],
         ),
       ),
     );

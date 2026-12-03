@@ -6,6 +6,12 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ### Added
 
+- **RINF UAT next to PROD**, as in RINF Atlas: `ROUTEBOOK_ENVIRONMENTS=prod,uat` serves ERA's acceptance environment next to the published register, with a PROD / UAT switch next to the app's name and `?env=uat` in the URL. UAT is fetched from its own endpoint into `<data>/uat/web`, served under `uat/`, cached apart offline, and marked amber, in the page title and in the printed footer. One sync keeps both current, one environment after the other (`routebook sync --env prod,uat`; `ROUTEBOOK_UAT_DATASETS`, `ROUTEBOOK_UAT_SPARQL_ENDPOINT`, `ROUTEBOOK_UAT_DATASETS_API`); the CLI takes `--env uat` for every command. The Datasets dialog names the environment and `/healthz` reports UAT under `environments`.
+
+### Fixed
+
+- The Datasets dialog's **Atlas** links now open RINF Atlas filtered on the dataset (Atlas reads its state from the URL hash: `#env=…&ds=…`), in the same environment.
+
 - **Plugins run**: config.json `plugins` names ES modules (served by the deployment from `<data>/plugins/`, `ROUTEBOOK_PLUGINS_DIR`) that the web app loads at start-up; their item providers extend every routebook, their overlays are drawn on the map and `costModel` picks one of their cost models. A plugin that fails is skipped with a note, and the core routebook is still shown. The CLI takes `route --plugin <module>` and `--cost <plugin model>`. New guide `docs/plugins.md` and an example, `examples/plugins/km-markers.js`.
 - Server: a Content-Security-Policy on HTML pages (`contentSecurityPolicy` replaces it or switches it off); the tile proxy refuses cross-site requests, limits each client (`ROUTEBOOK_TILE_RATE`, default 1200 tiles a minute) and keeps a shared tile cache (`ROUTEBOOK_TILE_CACHE_MB`, default 64); `ROUTEBOOK_TRUST_PROXY` behind a reverse proxy. The privacy statement takes `html`.
 - Routing follows net relations that are navigable in one direction only (RINF navigability AB and BA), which were dropped before. `FETCH_VERSION` 4 makes the sync fetch every dataset again to pick them up.

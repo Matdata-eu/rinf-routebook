@@ -20,14 +20,15 @@
  * not answer, the fields stay undefined and the fetch goes on.
  */
 import { DEFAULT_ENDPOINT } from "./sparql.js";
+import { ENVIRONMENTS } from "./environments.js";
 import type { GraphProvenance } from "./types.js";
 
-export const DEFAULT_DATASETS_API = "https://rinf.data.era.europa.eu/api/v1";
+export const DEFAULT_DATASETS_API = ENVIRONMENTS.prod!.datasetsApi;
 
 /** The dataset explorer API that belongs to a SPARQL endpoint, when known (PROD and UAT). */
 export function datasetsApiFor(endpoint: string): string | undefined {
   if (endpoint.startsWith(DEFAULT_ENDPOINT) || endpoint.startsWith("https://graph.data.era.europa.eu/")) return DEFAULT_DATASETS_API;
-  if (endpoint.startsWith("https://graph.uat.data.test-era.europa.eu/")) return "https://rinf.uat.data.test-era.europa.eu/api/v1";
+  if (endpoint.startsWith("https://graph.uat.data.test-era.europa.eu/")) return ENVIRONMENTS.uat!.datasetsApi;
   return undefined;
 }
 

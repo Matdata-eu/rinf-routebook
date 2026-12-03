@@ -24,6 +24,8 @@ const MAX_MAP_ENTRIES = 4000;
 const MAX_DATA_DATASETS = 8;
 /** folders of the data cache that are not a dataset's bundle */
 const NOT_DATASETS = new Set(["index", "plugins", "pwa"]);
+/** the data of RINF environments other than PROD is under their key (uat/nor/meta.json): their bundles count apart */
+const ENVIRONMENTS = new Set(["uat"]);
 /** glyph hosts for map labels: their fonts never change */
 const FONT_HOSTS = ["protomaps.github.io", "demotiles.maplibre.org"];
 
@@ -124,13 +126,16 @@ async function rangeRequest(req) {
   return res;
 }
 
-/** The dataset folder of a data URL (`<scope>/<id>/<part>.json`), or undefined for anything else. */
+/** The dataset folder of a data URL (`<scope>/<id>/<part>.json`, `<scope>/uat/<id>/<part>.json` as "uat/<id>"), or undefined for anything else. */
 function datasetOf(url) {
   const scope = new URL(self.registration.scope).pathname;
   const path = new URL(url).pathname;
-  const rest = path.startsWith(scope) ? path.slice(scope.length) : path;
+  let rest = path.startsWith(scope) ? path.slice(scope.length) : path;
+  const env = /^([^/]+)\/(.+)$/.exec(rest);
+  const prefix = env && ENVIRONMENTS.has(env[1]) ? `${env[1]}/` : "";
+  if (prefix) rest = env[2];
   const m = /^([^/]+)\/[^/]+$/.exec(rest);
-  return m && !NOT_DATASETS.has(m[1]) ? m[1] : undefined;
+  return m && !NOT_DATASETS.has(m[1]) ? `${prefix}${m[1]}` : undefined;
 }
 
 /** Drop the bundles of the datasets used longest ago, keeping MAX_DATA_DATASETS (cache keys are in the order they were written). */
