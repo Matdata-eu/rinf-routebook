@@ -30,8 +30,14 @@ fi
 # the other environments (UAT): one pass of the sync fetches what is missing or changed
 for env in $(echo "${ROUTEBOOK_ENVIRONMENTS:-prod}" | tr 'A-Z,' 'a-z '); do
   [ "$env" = "prod" ] && continue
-  echo "Fetching the RINF $env datasets that are missing or changed..."
-  node apps/cli/dist/index.js sync --once --env "$env" || echo "Could not fetch every RINF $env dataset; starting with the data that is there." >&2
+  if [ "${ROUTEBOOK_REFRESH:-0}" = "1" ]; then
+    force="--force"
+    echo "ROUTEBOOK_REFRESH=1: fetching the RINF $env datasets again..."
+  else
+    force=""
+    echo "Fetching the RINF $env datasets that are missing or changed..."
+  fi
+  node apps/cli/dist/index.js sync --once $force --env "$env" || echo "Could not fetch every RINF $env dataset; starting with the data that is there." >&2
 done
 
 # ROUTEBOOK_DATASETS: space or comma separated, e.g. "NOR" or "NOR,0088", or "all" for every RINF
