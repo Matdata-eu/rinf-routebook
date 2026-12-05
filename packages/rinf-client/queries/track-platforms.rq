@@ -19,11 +19,16 @@ SELECT ?pe ?label ?ident ?length ?heightV ?height ?curved ?ne ?startOff ?endOff 
     OPTIONAL { ?pe rdfs:label ?label }
     OPTIONAL { ?pe era:platformId ?ident }
     OPTIONAL { ?pe era:lengthOfPlatform ?length }
-    OPTIONAL { ?pe era:platformHeight ?heightV }
     OPTIONAL { ?pe era:hasPlatformCurvature ?curved }
   }
+  # The label lookup sits inside the height's OPTIONAL: on its own, an edge without a height (37 in
+  # Norway) is compatible with every label in the code lists, and the result grew to 1.16 million
+  # rows, more than Node can hold as one string.
   OPTIONAL {
-    GRAPH <http://data.europa.eu/949/graph/rinf/skos> { ?heightV skos:prefLabel ?height }
-    FILTER (LANG(?height) = "en" || LANG(?height) = "")
+    GRAPH {{graph}} { ?pe era:platformHeight ?heightV }
+    OPTIONAL {
+      GRAPH <http://data.europa.eu/949/graph/rinf/skos> { ?heightV skos:prefLabel ?height }
+      FILTER (LANG(?height) = "en" || LANG(?height) = "")
+    }
   }
 }
