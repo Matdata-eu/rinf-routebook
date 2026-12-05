@@ -50,6 +50,7 @@ export const en = {
   "route.noPosition": "{name} has no position on the track network in RINF",
   "route.notConnected": "No route between {from} and {to} (not connected in the RINF topology)",
   "route.notContinuous": "The route between {from} and {to} is not continuous",
+  "route.viaUnknown": "The route must pass {codes}, which is not in the data here, so no route is shown",
 
   // RINF environments
   "env.prod": "RINF as ERA publishes it (production)",

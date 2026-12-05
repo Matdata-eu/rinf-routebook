@@ -464,6 +464,7 @@ function pickOnMap(op: IndexOp): void {
     return;
   }
   delete selection.to;
+  clearVia();
   toInput.value = "";
   setEndpoint("from", op);
 }
@@ -491,7 +492,13 @@ const loading = new Map<string, Promise<{ engine: RouteEngine; bundle: Bundle }>
 /** How many full bundles the browser keeps; the ones a route needs are never dropped. */
 const MAX_LOADED = 6;
 let searchIndex: SearchEntry<IndexOp>[] = [];
-const selection: { from?: IndexOp; to?: IndexOp } = {};
+/** The route asked for; `via` (from `?via=`, e.g. a plan opened from RINF Routing) holds the points it must pass, in order. */
+const selection: { from?: IndexOp; to?: IndexOp; via?: IndexOp[]; unknownVia?: string[] } = {};
+/** Drop the points a given route had to pass (the user chose another route). */
+function clearVia(): void {
+  delete selection.via;
+  delete selection.unknownVia;
+}
 /** The route, with the engine that computed it and the datasets it runs through (one, or several joined by border links). */
 type Routed = RouteResult & { engine: RouteEngine; datasets: string[] };
 let result: Routed | undefined;
@@ -548,6 +555,8 @@ function setEndpoint(role: "from" | "to", op: IndexOp | undefined): void {
   }
   if (op) selection[role] = op;
   else delete selection[role];
+  // another origin or destination is another route: the points of the one given no longer apply
+  clearVia();
   (role === "from" ? fromInput : toInput).value = op ? op.name : "";
   update();
 }
@@ -579,6 +588,7 @@ function writeUrl(): void {
     if (op && network) url.searchParams.set(role, codeOf(network, op, FILTER));
     else url.searchParams.delete(role);
   }
+  setParam(url, "via", (selection.via?.length || selection.unknownVia?.length) && network ? [...(selection.via ?? []).map((op) => codeOf(network!, op, FILTER)), ...(selection.unknownVia ?? [])].join(",") : undefined);
   if (view !== "map") url.searchParams.set("view", view);
   else url.searchParams.delete("view");
   if ((view === "drive" || view === "strip") && driveAt !== undefined && selection.from && selection.to) url.searchParams.set("at", String(Math.round(driveAt)));
@@ -686,19 +696,28 @@ function fullOp(bundle: Bundle, op: IndexOp): OperationalPoint {
  * built over every dataset the route runs through (the chain of border links between the two),
  * loading the bundles that are not there yet.
  */
-async function engineFor(from: IndexOp, to: IndexOp, token: number): Promise<{ engine: RouteEngine; datasets: string[]; ops: [OperationalPoint, OperationalPoint] } | undefined> {
-  const chain = transitDatasets(network!.borders.links, from, to);
-  if (!chain) {
-    const hint = network!.borders.links.length ? t("err.noChain") : t("err.noBorderLinks");
-    throw new Error(t("err.notJoined", { from: from.name, fromDataset: datasetName(from.dataset), to: to.name, toDataset: datasetName(to.dataset), reason: hint }));
+async function engineFor(from: IndexOp, to: IndexOp, via: IndexOp[], token: number): Promise<{ engine: RouteEngine; datasets: string[]; ops: [OperationalPoint, OperationalPoint]; via: OperationalPoint[] } | undefined> {
+  // the networks of each leg in turn, each one once
+  const stops = [from, ...via, to];
+  const chain: string[] = [];
+  for (let i = 1; i < stops.length; i++) {
+    const a = stops[i - 1]!, b = stops[i]!;
+    const leg = transitDatasets(network!.borders.links, a, b);
+    if (!leg) {
+      const hint = network!.borders.links.length ? t("err.noChain") : t("err.noBorderLinks");
+      throw new Error(t("err.notJoined", { from: a.name, fromDataset: datasetName(a.dataset), to: b.name, toDataset: datasetName(b.dataset), reason: hint }));
+    }
+    for (const id of leg) if (!chain.includes(id)) chain.push(id);
   }
   if (chain.length > MAX_TRANSIT) throw new Error(t("err.tooManyNetworks", { from: from.name, to: to.name, count: chain.length, list: chain.map(datasetName).join(", "), max: MAX_TRANSIT }));
   const missing = chain.filter((id) => !engines.has(id));
   if (missing.length) setState("routing", t("status.loadingNetworks", { list: missing.map(datasetName).join(", ") }));
   const parts = await Promise.all(chain.map(async (id) => ({ id, ...(await loadEngine(id)) })));
   if (token !== computeToken) return undefined;
-  const ops: [OperationalPoint, OperationalPoint] = [fullOp(parts[0]!.bundle, from), fullOp(parts.at(-1)!.bundle, to)];
-  if (chain.length === 1) return { engine: parts[0]!.engine, datasets: chain, ops };
+  const bundleOf = (op: IndexOp) => parts.find((p) => p.id === op.dataset)!.bundle;
+  const ops: [OperationalPoint, OperationalPoint] = [fullOp(bundleOf(from), from), fullOp(bundleOf(to), to)];
+  const passes = via.map((op) => fullOp(bundleOf(op), op));
+  if (chain.length === 1) return { engine: parts[0]!.engine, datasets: chain, ops, via: passes };
   const key = chain.join("+");
   let joined = merged?.key === key ? merged : undefined;
   if (!joined) {
@@ -708,18 +727,19 @@ async function engineFor(from: IndexOp, to: IndexOp, token: number): Promise<{ e
     const { bundle, networks } = mergeBundles(parts.map((p) => ({ id: p.id, bundle: p.bundle, label: datasetName(p.id) })), network!.borders.links);
     joined = merged = { key, bundle, engine: new RouteEngine(bundle.snapshot, { ...engineOpts(bundle), networks }) };
   }
-  return { engine: joined.engine, datasets: chain, ops };
+  return { engine: joined.engine, datasets: chain, ops, via: passes };
 }
 
 async function compute(token: number): Promise<void> {
-  const { from, to } = selection;
+  const { from, to, via = [], unknownVia } = selection;
   if (!network || !from || !to) return;
   try {
-    const found = await engineFor(from, to, token);
+    if (unknownVia?.length) throw new Error(t("route.viaUnknown", { codes: unknownVia.join(", ") }));
+    const found = await engineFor(from, to, via, token);
     if (!found) return;
     const { engine, datasets, ops } = found;
     const t0 = performance.now();
-    result = { ...engine.route(ops[0], ops[1]), engine, datasets };
+    result = { ...engine.route(ops[0], ops[1], found.via), engine, datasets };
     const warning = await extendWithPlugins(result, engine.snapshot, datasets);
     if (token !== computeToken) return;
     void drawPluginOverlays(engine.snapshot, result.routebook.route);
@@ -1134,6 +1154,7 @@ $("swap").addEventListener("click", () => {
   delete selection.to;
   if (to) selection.from = to;
   if (from) selection.to = from;
+  if (selection.via) selection.via = [...selection.via].reverse();
   fromInput.value = selection.from?.name ?? "";
   toInput.value = selection.to?.name ?? "";
   update();
@@ -1141,6 +1162,7 @@ $("swap").addEventListener("click", () => {
 $("clear").addEventListener("click", () => {
   delete selection.from;
   delete selection.to;
+  clearVia();
   fromInput.value = toInput.value = "";
   update();
 });
@@ -1259,7 +1281,7 @@ buildEnvironmentSwitch();
 function openDataset(id: string | undefined): void {
   if (network?.fromBundle && id !== network.fromBundle) {
     const url = new URL(location.href);
-    for (const k of ["from", "to", "at", "play", "country"]) url.searchParams.delete(k);
+    for (const k of ["from", "to", "via", "at", "play", "country"]) url.searchParams.delete(k);
     url.searchParams.set("dataset", id ?? "all");
     location.assign(url);
     return;
@@ -1412,6 +1434,12 @@ Promise.all([loadIndexOrBundle(), stylePromise])
     const to = findByCode(net, params.get("to"), from?.dataset ?? FILTER);
     if (from) selection.from = from;
     if (to) selection.to = to;
+    // the points a route given in the address must pass (a plan from RINF Routing): an unknown one is an error, not left out
+    const viaCodes = (params.get("via") ?? "").split(",").map((c) => c.trim()).filter(Boolean);
+    const via = viaCodes.map((c) => findByCode(net, c, from?.dataset ?? FILTER));
+    const unknown = viaCodes.filter((_, i) => !via[i]);
+    if (from && to && via.length) selection.via = via.filter((op): op is IndexOp => !!op);
+    if (from && to && unknown.length) selection.unknownVia = unknown;
     fromInput.value = from?.name ?? "";
     toInput.value = to?.name ?? "";
     setState("ready");

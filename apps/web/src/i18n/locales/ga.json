@@ -44,6 +44,7 @@
     "route.noPosition": "Níl suíomh ag {name} ar an líonra rianta in RINF",
     "route.notConnected": "Níl aon bhealach {from}–{to} ann (níl siad nasctha i dtoipeolaíocht RINF)",
     "route.notContinuous": "Níl an bealach {from}–{to} leanúnach",
+    "route.viaUnknown": "Ní mór don bhealach dul trí {codes}, nach bhfuil sna sonraí anseo, mar sin ní thaispeántar aon bhealach",
     "env.prod": "RINF mar a d'fhoilsigh ERA é (táirgeadh)",
     "env.uat": "Timpeallacht ghlactha ERA (UAT): uaslódálacha trialach agus an chéad leagan eile den ointeolaíocht, ní an clár foilsithe",
     "disclaimer.banner": "Timpeallacht taispeána: ní le haghaidh úsáide oibríochtúla. Taispeántar sonraí RINF mar a d'fhoilsigh ERA iad, gan bharántas.",

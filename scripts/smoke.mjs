@@ -16,13 +16,14 @@ const root = fileURLToPath(new URL("../", import.meta.url));
 const arg = (name) => (process.argv.includes(name) ? process.argv[process.argv.indexOf(name) + 1] : undefined);
 const OP = "http://data.europa.eu/949/concepts/op-types/";
 
-// two stations 25 km apart on one element, with a signal and a speed: enough for every view
+// two stations 25 km apart on one element and one between them, with a signal and a speed: enough for every view
 const L = 25_000;
 const snapshot = {
-  meta: { endpoint: "https://sparql.test", graph: "g-smk", country: "SMK", name: "Smoke", imName: "Smoke IM", fetchedAt: "2026-10-30T00:00:00.000Z", counts: { ops: 2 } },
+  meta: { endpoint: "https://sparql.test", graph: "g-smk", country: "SMK", name: "Smoke", imName: "Smoke IM", fetchedAt: "2026-10-30T00:00:00.000Z", counts: { ops: 3 } },
   ops: [
     { id: "op-a", uopid: "SMKA", name: "Alpha", type: `${OP}10`, lon: 10, lat: 60, points: [{ ne: "ne-1", offset: 0 }], areas: [] },
     { id: "op-b", uopid: "SMKB", name: "Bravo", type: `${OP}10`, lon: 10.45, lat: 60, points: [{ ne: "ne-1", offset: L }], areas: [] },
+    { id: "op-m", uopid: "SMKM", name: "Mike", type: `${OP}10`, lon: 10.2, lat: 60, points: [{ ne: "ne-1", offset: 11_000 }], areas: [] },
   ],
   lines: [{ id: "line-1", label: "Smoke line" }],
   sols: [{ id: "sol-1", opStart: "op-a", opEnd: "op-b", line: "line-1" }],
@@ -81,6 +82,21 @@ try {
     if (selected !== "true") problems.push(`${view} tab not selected`);
     console.log(`${view}: ok`);
   }
+  // a route given with the points it must pass, as RINF Routing's "Open in Routebook" sends it
+  const routed = async (query) => {
+    await page.goto(`${base}?${query}`);
+    await page.waitForFunction(() => ["routed", "error"].includes(document.body.dataset.state ?? ""), null, { timeout: 30_000 });
+    return page.evaluate(() => [document.body.dataset.state, document.getElementById("status")?.textContent ?? "", location.search]);
+  };
+  const via = await routed("from=SMKA&to=SMKB&via=SMKM");
+  if (via[0] !== "routed" || !via[2].includes("via=SMKM")) problems.push(`via: not routed through SMKM (${via[1]}, ${via[2]})`);
+  console.log(`via: ${via[1]}`);
+  // turning round at a via point is not a route: the routebook says so instead of finding another path
+  const back = await routed("from=SMKA&to=SMKM&via=SMKB");
+  if (back[0] !== "error" || !back[1].includes("No route between Bravo and Mike")) problems.push(`via backwards: ${back[0]} ${back[1]}`);
+  const unknown = await routed("from=SMKA&to=SMKB&via=XXXX");
+  if (unknown[0] !== "error" || !unknown[1].includes("XXXX")) problems.push(`unknown via: ${unknown[0]} ${unknown[1]}`);
+  console.log("via errors: ok");
   const csp = await page.evaluate(() => window.__csp);
   for (const v of csp) problems.push(`CSP violation: ${v}`);
 } finally {

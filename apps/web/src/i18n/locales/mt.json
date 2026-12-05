@@ -44,6 +44,7 @@
     "route.noPosition": "{name} m'għandux pożizzjoni fin-netwerk tal-binarji fir-RINF",
     "route.notConnected": "M'hemmx rotta {from}–{to} (mhumiex konnessi fit-topoloġija tar-RINF)",
     "route.notContinuous": "Ir-rotta {from}–{to} mhijiex kontinwa",
+    "route.viaUnknown": "Ir-rotta trid tgħaddi minn {codes}, li mhuwiex fid-data hawn, għalhekk ma tintwera l-ebda rotta",
     "env.prod": "RINF kif ippubblikat mill-ERA (produzzjoni)",
     "env.uat": "L-ambjent ta' aċċettazzjoni tal-ERA (UAT): tlugħ ta' prova u l-verżjoni li jmiss tal-ontoloġija, mhux ir-reġistru ppubblikat",
     "disclaimer.banner": "Ambjent ta' dimostrazzjoni: mhux għal użu operattiv. Id-data tar-RINF tintwera kif ippubblikata mill-ERA, mingħajr garanzija.",

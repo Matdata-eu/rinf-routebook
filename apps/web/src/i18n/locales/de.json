@@ -46,6 +46,7 @@
     "route.noPosition": "{name} hat in RINF keine Position im Gleisnetz",
     "route.notConnected": "Keine Route zwischen {from} und {to} (in der RINF-Topologie nicht verbunden)",
     "route.notContinuous": "Die Route zwischen {from} und {to} ist nicht durchgehend",
+    "route.viaUnknown": "Die Route muss über {codes} führen, das hier nicht in den Daten ist; daher wird keine Route angezeigt",
     "env.prod": "RINF, wie die ERA es veröffentlicht (Produktion)",
     "env.uat": "Abnahmeumgebung der ERA (UAT): Test-Uploads und die nächste Ontologieversion, nicht das veröffentlichte Register",
     "disclaimer.banner": "Demo-Umgebung: nicht für den Betrieb. RINF-Daten werden so angezeigt, wie die ERA sie veröffentlicht, ohne Gewähr.",

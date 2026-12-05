@@ -53,6 +53,16 @@ describe("routing across datasets", () => {
     expect(result.geometry.coordinates).toEqual([[10, 60], [10.018, 60], [10.036, 60]]);
   });
 
+  it("routes through via points and says which leg is not connected", () => {
+    const { bundle, networks } = mergeBundles([{ id: "nor", bundle: { snapshot: nor } }, { id: "swe", bundle: { snapshot: swe } }], links);
+    const engine = new RouteEngine(bundle.snapshot, { networks });
+    const [osl, border] = bundle.snapshot.ops.filter((o) => o.id.startsWith("NOR:"));
+    const sest = bundle.snapshot.ops.find((o) => o.id === "SWE:SEST")!;
+    expect(engine.route(osl!, sest, [border!]).routebook.length).toBe(2000);
+    // back to Oslo after Stockholm would mean turning round
+    expect(() => engine.route(osl!, osl!, [sest])).toThrow("No route between SEST and NOOSL");
+  });
+
   it("cannot route across without the border link", () => {
     const { bundle, networks } = mergeBundles([{ id: "nor", bundle: { snapshot: nor } }, { id: "swe", bundle: { snapshot: swe } }], []);
     expect(() => new RouteEngine(bundle.snapshot, { networks }).route(nor.ops[0]!, swe.ops[0]!)).toThrow(/No route/);

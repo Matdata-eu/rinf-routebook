@@ -44,6 +44,7 @@
     "route.noPosition": "{name} nu are poziție în rețeaua de linii în RINF",
     "route.notConnected": "Niciun traseu {from}–{to} (neconectate în topologia RINF)",
     "route.notContinuous": "Traseul {from}–{to} nu este continuu",
+    "route.viaUnknown": "Ruta trebuie să treacă prin {codes}, care nu se află în datele de aici, așa că nu se afișează nicio rută",
     "env.prod": "RINF așa cum a fost publicat de ERA (producție)",
     "env.uat": "Mediul de acceptare al ERA (UAT): încărcări de probă și următoarea versiune a ontologiei, nu registrul publicat",
     "disclaimer.banner": "Mediu demonstrativ: nu pentru uz operațional. Datele RINF sunt afișate așa cum au fost publicate de ERA, fără garanție.",

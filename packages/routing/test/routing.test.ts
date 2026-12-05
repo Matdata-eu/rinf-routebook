@@ -206,3 +206,40 @@ describe("RoutingGraph", () => {
     expect(comps.map((c) => c.length)).toEqual([5, 1]);
   });
 });
+
+describe("RoutingGraph.routeVia", () => {
+  const g = new RoutingGraph(topology);
+
+  it("follows the via point instead of the shortest path", () => {
+    const direct = g.route(point("A", 0), point("D", 100))!;
+    expect(direct.steps.map((s) => s.ne)).toEqual(["A", "C", "D"]);
+    const found = g.routeVia([point("A", 0), point("B", 500), point("D", 100)]);
+    if (!("route" in found)) throw new Error("no route");
+    const { route } = found;
+    // B once, not split at the via point, and one continuous movement
+    expect(route.steps.map((s) => [s.ne, s.from, s.to, s.startDistance])).toEqual([
+      ["A", 0, 100, 0],
+      ["B", 0, 1000, 100],
+      ["D", 0, 100, 1100],
+    ]);
+    expect(route.length).toBe(1200);
+    expect(g.breaks(route)).toEqual([]);
+  });
+
+  it("does not turn back at a via point", () => {
+    // from the middle of B to its start and on to E would mean reversing at the via point
+    const found = g.routeVia([point("B", 500), point("B", 200), point("D", 50)]);
+    expect(found).toEqual({ leg: 1 });
+  });
+
+  it("names the leg that is not connected", () => {
+    const islands: Topology = { netElements: [...topology.netElements, { id: "X", length: 10 }], netRelations: topology.netRelations };
+    expect(new RoutingGraph(islands).routeVia([point("A", 0), point("D", 50), point("X", 5)])).toEqual({ leg: 1 });
+  });
+
+  it("is the plain route without via points", () => {
+    const found = g.routeVia([point("E", 0), point("D", 100)], { costModel: trackPreferenceCostModel(tracks) });
+    const plain = g.route(point("E", 0), point("D", 100), { costModel: trackPreferenceCostModel(tracks) })!;
+    expect(found).toEqual({ route: plain });
+  });
+});

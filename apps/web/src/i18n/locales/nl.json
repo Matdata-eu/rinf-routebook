@@ -44,6 +44,7 @@
     "route.noPosition": "{name} heeft in RINF geen positie op het sporennet",
     "route.notConnected": "Geen route tussen {from} en {to} (niet verbonden in de RINF-topologie)",
     "route.notContinuous": "De route tussen {from} en {to} is niet doorlopend",
+    "route.viaUnknown": "De route moet langs {codes}, dat hier niet in de gegevens staat, dus er wordt geen route getoond",
     "env.prod": "RINF zoals ERA het publiceert (productie)",
     "env.uat": "Acceptatieomgeving van ERA (UAT): testuploads en de volgende ontologieversie, niet het gepubliceerde register",
     "disclaimer.banner": "Demo-omgeving: niet voor operationeel gebruik. RINF-gegevens worden getoond zoals ERA ze publiceert, zonder garantie.",

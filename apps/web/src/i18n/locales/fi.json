@@ -44,6 +44,7 @@
     "route.noPosition": "Kohteella {name} ei ole sijaintia raideverkossa RINFissä",
     "route.notConnected": "Ei reittiä välillä {from}–{to} (ei yhdistetty RINF-topologiassa)",
     "route.notContinuous": "Reitti välillä {from}–{to} ei ole yhtenäinen",
+    "route.viaUnknown": "Reitin on kuljettava kohteen {codes} kautta, jota ei ole täällä olevissa tiedoissa, joten reittiä ei näytetä",
     "env.prod": "RINF ERAn julkaisemana (tuotanto)",
     "env.uat": "ERAn hyväksymisympäristö (UAT): testilataukset ja ontologian seuraava versio, ei julkaistu rekisteri",
     "disclaimer.banner": "Esittely-ympäristö: ei operatiiviseen käyttöön. RINF-tiedot näytetään ERAn julkaisemina ilman takuuta.",
