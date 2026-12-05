@@ -1,4 +1,5 @@
 import type { SnapshotMeta } from "@routebook/rinf-client";
+import { fmtNumber, lang, t, tn } from "./i18n/index.js";
 
 /** One named graph of a dataset as ERA publishes it (meta.provenance / datasets.json `graphs`). */
 export interface GraphInfo {
@@ -89,7 +90,7 @@ export function fmtDate(iso: string | undefined, time = false): string {
   if (!iso) return "–";
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return iso;
-  return d.toLocaleString(undefined, time ? { dateStyle: "medium", timeStyle: "short" } : { dateStyle: "medium" });
+  return d.toLocaleString(lang(), time ? { dateStyle: "medium", timeStyle: "short" } : { dateStyle: "medium" });
 }
 
 /**
@@ -128,14 +129,14 @@ export function imNames(d: Pick<DatasetInfo, "imName" | "graphs">): string {
 export function provenanceText(d: Pick<DatasetInfo, "name" | "graphs" | "publishedAt" | "fetchedAt" | "status" | "latest">): string {
   const ids = [...new Set((d.graphs ?? []).map((g) => g.datasetId).filter((x): x is string => !!x))];
   const parts = [
-    `${d.name}: RINF dataset${ids.length ? ` ${ids.join(", ")}` : ""}`,
-    d.publishedAt ? `published by ERA on ${fmtDate(d.publishedAt)}` : "ERA publication date unknown",
-    d.fetchedAt ? `fetched ${fmtDate(d.fetchedAt)}` : "not fetched yet",
+    ids.length ? t("prov.datasetIds", { name: d.name, ids: ids.join(", ") }) : t("prov.dataset", { name: d.name }),
+    d.publishedAt ? t("prov.published", { date: fmtDate(d.publishedAt) }) : t("prov.publishedUnknown"),
+    d.fetchedAt ? t("prov.fetched", { date: fmtDate(d.fetchedAt) }) : t("prov.notFetched"),
   ];
-  if (d.status === "failed") parts.push("the last update failed");
-  if (d.status === "stale") parts.push(`newer data published by ERA${d.latest ? ` on ${fmtDate(latestOf(d.latest))}` : ""}, update on its way`);
-  if (d.status === "pending") parts.push("the first fetch is on its way");
-  if (d.status === "removed") parts.push("no longer published by ERA");
+  if (d.status === "failed") parts.push(t("prov.failed"));
+  if (d.status === "stale") parts.push(d.latest ? t("prov.staleOn", { date: fmtDate(latestOf(d.latest)) }) : t("prov.stale"));
+  if (d.status === "pending") parts.push(t("prov.pending"));
+  if (d.status === "removed") parts.push(t("prov.removed"));
   return parts.join(", ");
 }
 
@@ -164,20 +165,20 @@ export interface Readiness {
  */
 export function readiness(d: Pick<DatasetInfo, "counts" | "fetchedAt" | "status">, routableOps?: number): Readiness {
   const c = d.counts ?? {};
-  if (!d.fetchedAt && !c.ops) return { level: "unknown", label: "Not fetched yet" };
-  if (c.netElements === 0) return { level: "unusable", label: "No track network", detail: "RINF has no micro topology (linear elements) for this dataset, so there is nothing to route on." };
-  if (c.netRelations === 0) return { level: "unusable", label: "Tracks not connected", detail: "RINF has no net relations between the linear elements, so a route cannot pass from one piece of track to the next." };
+  if (!d.fetchedAt && !c.ops) return { level: "unknown", label: t("ready.notFetched") };
+  if (c.netElements === 0) return { level: "unusable", label: t("ready.noNetwork"), detail: t("ready.noNetworkDetail") };
+  if (c.netRelations === 0) return { level: "unusable", label: t("ready.notConnected"), detail: t("ready.notConnectedDetail") };
   const placed = c.routableOps ?? routableOps;
-  if (placed === 0) return { level: "unusable", label: "OPs not on the track network", detail: "No operational point has a position on the track network (a net reference to a linear element), so no route can start or end in this dataset." };
+  if (placed === 0) return { level: "unusable", label: t("ready.opsNotPlaced"), detail: t("ready.opsNotPlacedDetail") };
   const signals = c.signals;
   const km = c.trackKm;
-  if (signals === undefined || !km) return { level: "unknown", label: "Signals not counted", detail: "Fetched by an older version of Routebook; the next update counts the signals." };
+  if (signals === undefined || !km) return { level: "unknown", label: t("ready.signalsNotCounted"), detail: t("ready.signalsNotCountedDetail") };
   const perKm = signals / km;
-  const density = `${signals.toLocaleString()} signals on ${km.toLocaleString()} km of track`;
-  if (perKm < MIN_SIGNALS_PER_KM) return { level: "limited", label: signals ? "Few signals" : "No signals", detail: `Routes work, but ${density}: the routebook will miss most signals (ready from ${MIN_SIGNALS_PER_KM} per km).` };
+  const density = t("ready.density", { signals: tn("ready.signals", signals), km: fmtNumber(km) });
+  if (perKm < MIN_SIGNALS_PER_KM) return { level: "limited", label: signals ? t("ready.fewSignals") : t("ready.noSignals"), detail: t("ready.limitedDetail", { density, min: fmtNumber(MIN_SIGNALS_PER_KM, 1) }) };
   // junctions the schematic track layout can only approximate (more than four tracks meeting in one node)
-  const big = c.bigNodes ? ` ${c.bigNodes.toLocaleString()} junctions join more than four tracks in one node: the schematic track layout draws those approximately.` : "";
-  return { level: "ready", label: "Ready", detail: `${density}${placed !== undefined ? `, ${placed.toLocaleString()} operational points on the track network` : ""}.${big}` };
+  const big = c.bigNodes ? ` ${tn("ready.bigNodes", c.bigNodes)}` : "";
+  return { level: "ready", label: t("ready.ready"), detail: `${density}${placed !== undefined ? t("ready.placedOps", { count: fmtNumber(placed) }) : ""}.${big}` };
 }
 
 /** The default public RINF Atlas instance (open source, by Matdata); set `atlasUrl` to false to drop the links. */
@@ -214,17 +215,17 @@ const escapeHtml = (s: string) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", 
  */
 export function rinfAttribution(meta: Pick<SnapshotMeta, "imName" | "name" | "country">, opts: { html?: boolean } = {}): string {
   const html = opts.html !== false;
-  const era = html ? `<a href="https://graph.data.era.europa.eu/">European Union Agency for Railways</a>` : "European Union Agency for Railways";
+  const era = html ? `<a href="https://graph.data.era.europa.eu/">${escapeHtml(t("credit.era"))}</a>` : t("credit.era");
   const im = meta.imName ? (html ? escapeHtml(meta.imName) : meta.imName) : "";
-  return `RINF data © ${era}${im ? `, provided by ${im}` : ""}`;
+  return im ? t("credit.withIm", { era, im }) : t("credit.rinf", { era });
 }
 
 /** Example routes that are known to work, per dataset. Deployments add their own in config.json (`examples`). */
 export const BUILTIN_EXAMPLES: Record<string, Array<{ from: string; to: string; label: string }>> = {
   nor: [
-    { from: "NOOSL", to: "NODRM", label: "Oslo S → Drammen" },
-    { from: "NOOSL", to: "NOBRG", label: "Oslo S → Bergen" },
-    { from: "NOTND", to: "NOBO", label: "Trondheim S → Bodø" },
+    { from: "NOOSL", to: "NODRM", label: "Oslo S → Drammen" }, // i18n-ignore (place names)
+    { from: "NOOSL", to: "NOBRG", label: "Oslo S → Bergen" }, // i18n-ignore
+    { from: "NOTND", to: "NOBO", label: "Trondheim S → Bodø" }, // i18n-ignore
   ],
 };
 

@@ -157,7 +157,7 @@ function showNotice(d: Disclaimer, root: Document, mustAccept: boolean): void {
   const btn = root.createElement("button");
   btn.type = "button";
   btn.className = "btn dc-accept";
-  btn.textContent = mustAccept ? t("disclaimer.accept") : t("disclaimer.close");
+  btn.textContent = mustAccept ? t("disclaimer.accept") : t("common.close");
   btn.addEventListener("click", () => {
     if (mustAccept) acceptDisclaimer(d);
     dlg!.close();
