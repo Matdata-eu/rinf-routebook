@@ -15,6 +15,7 @@ import type {
   SnapshotMeta,
   Track,
   Tunnel,
+  TunnelDetail,
 } from "./types.js";
 
 const ERA = "http://data.europa.eu/949/";
@@ -101,6 +102,7 @@ export async function fetchSnapshot({ client, country, name, imName, onProgress,
     features: await run("features"),
     tunnels: await run("tunnels"),
     tunnelAreas: await run("tunnel-areas"),
+    tunnelDetails: await run("tunnel-details"),
     geometry: await run("netelement-geometry"),
   };
   const snapshot = assembleSnapshot(r, {
@@ -131,7 +133,9 @@ export type RawResults = Record<
   // section parameters (FETCH_VERSION 3), absent in results gathered before
   Partial<Record<"trackParams" | "trackStates" | "trackSeparations", Row[]>> &
   // platforms and OP sidings (FETCH_VERSION 6)
-  Partial<Record<"trackPlatforms" | "trackServicing", Row[]>>;
+  Partial<Record<"trackPlatforms" | "trackServicing", Row[]>> &
+  // tunnel safety details (FETCH_VERSION 7)
+  Partial<Record<"tunnelDetails", Row[]>>;
 
 /** The section parameters Routebook reads per track (track-params.rq), in display order. */
 export const TRACK_PARAM_KEYS = [
@@ -141,7 +145,14 @@ export const TRACK_PARAM_KEYS = [
   "gsmR", "legacyRadio",
   "gauge", "gauging", "lineCategory",
   "eddyCurrentBraking", "magneticBraking", "trackDirection", "operationalRegime", "operatingLanguage", "imCode",
+  "regenerativeBrakingDoc", "powerConsumptionDoc", "contactLineSeparationDoc",
+  "switchProtection", "switchProtectionConditions", "switchEtcsClassBDoc",
+  "gsmROptional", "radioNetworkId", "switchRadio", "switchRadioDoc",
+  "eddyCurrentBrakingDoc", "magneticBrakingDoc", "linesideDistance", "industrialRisk", "rbc",
 ] as const;
+
+/** Parameters whose values are document references: kept as links, not shortened to a code. */
+const DOC_KEYS = new Set<string>(["regenerativeBrakingDoc", "powerConsumptionDoc", "contactLineSeparationDoc", "switchEtcsClassBDoc", "switchRadioDoc", "eddyCurrentBrakingDoc", "magneticBrakingDoc"]);
 
 /** Fixed installations for servicing trains, by their RINF property (1.2.2.0.4). */
 const SERVICING: Record<string, Servicing> = {
@@ -157,6 +168,9 @@ const SERVICING: Record<string, Servicing> = {
 const BOOLEAN_TEXT: Partial<Record<TrackParamKey, [string, string]>> = {
   trainIntegrity: ["Required", "Not required"],
   bigMetalMass: ["Present", "None"],
+  switchProtection: ["Yes", "No"],
+  switchRadio: ["Yes", "No"],
+  industrialRisk: ["Present", "None"],
 };
 export type TrackParamKey = (typeof TRACK_PARAM_KEYS)[number];
 
@@ -192,6 +206,20 @@ const STATE_KEYS: Record<string, string[]> = {
   operationalRegimeType: ["operationalRegime"],
   operatingLanguage: ["operatingLanguage"],
   infrastructureManager: ["imCode"],
+  conditionsAppliedRegenerativeBraking: ["regenerativeBrakingDoc"],
+  documentRestrictionPowerConsumption: ["powerConsumptionDoc"],
+  documentRestrictionPositionContactLineSeparation: ["contactLineSeparationDoc"],
+  switchProtectControlWarning: ["switchProtection"],
+  conditionsSwitchTrainProtectionSystems: ["switchProtectionConditions"],
+  conditionsSwitchClassBSystems: ["switchEtcsClassBDoc"],
+  gsmROptionalFunctions: ["gsmROptional"],
+  radioNetworkId: ["radioNetworkId"],
+  switchRadioSystem: ["switchRadio"],
+  instructionsSwitchRadioSystems: ["switchRadioDoc"],
+  eddyCurrentBrakingConditionsDocument: ["eddyCurrentBrakingDoc"],
+  magneticBrakingConditionsDocument: ["magneticBrakingDoc"],
+  linesideDistanceIndication: ["linesideDistance"],
+  existenceOfIndustrialRisk: ["industrialRisk"],
   gsmRVersion: ["gsmR"],
   legacyRadioSystem: ["legacyRadio"],
   wheelSetGauge: ["gauge"],
@@ -201,6 +229,29 @@ const STATE_KEYS: Record<string, string[]> = {
   trackPhaseInfo: ["phaseSeparation"],
   trackSystemSeparationInfo: ["systemSeparation"],
 };
+
+/**
+ * A document reference as Routebook keeps it: "file name <url>", or the url alone. RINF names some
+ * documents by a percent-encoded file name, which is decoded.
+ */
+export function documentText(url: string, name?: string): string {
+  let n = cleanLabel(name);
+  if (n) {
+    try {
+      n = decodeURIComponent(n);
+    } catch {
+      // keep it as it is
+    }
+  }
+  return n ? `${n} <${url}>` : url;
+}
+
+/** "every 100 m, kilometre and hectometre posts, left of the track" (RINF 1.1.1.0.0.3). */
+export function linesideDistanceText(frequency?: string, appearance?: string, positioning?: string): string | undefined {
+  const every = num(frequency);
+  const parts = [every !== undefined ? `every ${every} m` : undefined, appearance, positioning];
+  return parts.some(Boolean) ? parts.filter(Boolean).join(", ") : undefined;
+}
 
 /** "1 pantograph, up to 40 km/h" / "2 pantographs at least 250 m apart, up to 200 km/h" (RINF 1.1.1.2.3.3). */
 export function raisedPantographsText(number?: string, distance?: string, speed?: string): string | undefined {
@@ -220,9 +271,11 @@ export function raisedPantographsText(number?: string, distance?: string, speed?
  * eddy current and magnetic brakes, ATO, big metal masses, train integrity, degraded ETCS level,
  * running direction) and the section of line's operational regime and operating language. 6: the
  * infrastructure manager code, platform edges, the sidings' servicing installations and
- * the signals' distance to the danger point.
+ * the signals' distance to the danger point. 7: document references, lineside distance
+ * indications, radio block centres, switch-over conditions, optional GSM-R functions, radio network
+ * ids, industrial risks and the tunnels' safety details.
  */
-export const FETCH_VERSION = 6;
+export const FETCH_VERSION = 7;
 
 /** A relation's era:navigability (…/Both, …/AB, …/BA, …/None): navigable, and in which direction only. */
 export function navigability(nav: string | undefined): Pick<NetRelation, "navigable" | "direction"> {
@@ -418,6 +471,17 @@ export function assembleSnapshot(
     if (!once(`t|${row.t}|${row.ne}|${start}|${end}`)) continue;
     t.areas.push({ ne: row.ne, start: Math.min(start, end), end: Math.max(start, end) });
   }
+  for (const row of r.tunnelDetails ?? []) {
+    const t = row.t && tunnels.get(row.t);
+    const key = row.key as TunnelDetail | undefined;
+    if (!t || !key || row.v === undefined) continue;
+    const flag = ["walkway", "evacuationPoints", "emergencyPlan"].includes(key) ? bool(row.v) : undefined;
+    const text = flag !== undefined ? (flag ? "Yes" : "No") : key === "doc" ? documentText(row.v, row.docName) : cleanLabel(row.label) ?? cleanLabel(row.v.startsWith("http") ? row.v.split("/").pop() : row.v);
+    if (!text) continue;
+    const details = (t.details ??= {});
+    const had = details[key]?.split(key === "doc" ? "\n" : ", ") ?? [];
+    if (!had.includes(text)) details[key] = [...had, text].sort().join(key === "doc" ? "\n" : ", ");
+  }
 
   const geometry: Record<string, Array<[number, number]>> = {};
   for (const row of r.geometry ?? []) {
@@ -460,8 +524,15 @@ const bool = (v: string | undefined): boolean | undefined => (v === "true" || v 
 function assembleTrackParams(tracks: Map<string, Track>, r: RawResults): void {
   const values = new Map<string, Map<string, Set<string>>>();
   const pantos = new Map<string, Record<string, string>>();
+  const distanceSigns = new Map<string, Record<string, string>>();
   for (const row of r.trackParams ?? []) {
     if (!row.track || !row.key || row.v === undefined || !tracks.has(row.track)) continue;
+    if (row.key.startsWith("linesideDistance.")) {
+      const p = distanceSigns.get(row.track) ?? {};
+      p[row.key.slice("linesideDistance.".length)] = cleanLabel(row.label) ?? (row.v.startsWith("http") ? row.v.split("/").pop()! : row.v);
+      distanceSigns.set(row.track, p);
+      continue;
+    }
     if (row.key.startsWith("raisedPantographs.")) {
       const p = pantos.get(row.track) ?? {};
       p[row.key.slice("raisedPantographs.".length)] = row.v;
@@ -470,7 +541,7 @@ function assembleTrackParams(tracks: Map<string, Track>, r: RawResults): void {
     }
     const yesNo = BOOLEAN_TEXT[row.key as TrackParamKey];
     const flag = yesNo ? bool(row.v) : undefined;
-    const text = flag !== undefined ? yesNo![flag ? 0 : 1] : cleanLabel(row.label) ?? (row.v.startsWith("http") ? row.v.split("/").pop()! : row.v);
+    const text = flag !== undefined ? yesNo![flag ? 0 : 1] : DOC_KEYS.has(row.key) ? documentText(row.v, row.docName) : cleanLabel(row.label) ?? (row.v.startsWith("http") ? row.v.split("/").pop()! : row.v);
     const perTrack = values.get(row.track) ?? new Map<string, Set<string>>();
     const set = perTrack.get(row.key) ?? new Set<string>();
     set.add(text);
@@ -482,9 +553,15 @@ function assembleTrackParams(tracks: Map<string, Track>, r: RawResults): void {
     const params: Record<string, string> = {};
     for (const key of TRACK_PARAM_KEYS) {
       const set = perTrack.get(key);
-      if (set) params[key] = [...set].sort().join(", ");
+      if (set) params[key] = [...set].sort().join(DOC_KEYS.has(key) ? "\n" : ", ");
     }
     if (Object.keys(params).length) t.params = params;
+  }
+  for (const [id, p] of distanceSigns) {
+    const text = linesideDistanceText(p.frequency, p.appearance, p.positioning);
+    if (!text) continue;
+    const t = tracks.get(id)!;
+    t.params = { ...(t.params ?? {}), linesideDistance: text };
   }
   for (const [id, p] of pantos) {
     const text = raisedPantographsText(p.number, p.distance, p.speed);

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { D2_ELEMENTS, RINF_GAPS, d2Contents, type RoutebookItem, type Stretch } from "@routebook/routebook";
+import { D2_ELEMENTS, RINF_GAPS, d2Contents, parseDocuments, tunnelDetailsText, type RoutebookItem, type Stretch } from "@routebook/routebook";
 
 const item = (kind: RoutebookItem["kind"], distance: number): RoutebookItem => ({ kind, distance, quality: "rinf" });
 const items = [item("origin", 0), item("line", 0), item("signal", 400), item("tunnel", 1200), item("destination", 3000)];
@@ -45,8 +45,9 @@ describe("TSI OPE D2 contents", () => {
     expect(etcs.state).toBe("shown");
   });
 
-  it("says which elements RINF carries but Routebook doesn't show yet, and which RINF can't state", () => {
-    expect(row("3.2.4")).toMatchObject({ state: "later", source: { type: "later", part: 4 } });
+  it("shows every element RINF carries, and says which ones RINF can't state", () => {
+    expect(D2_ELEMENTS.filter((e) => e.source.type === "later")).toEqual([]);
+    expect(row("3.2.4").state).toBe("notInRinf");
     expect(row("2.3.5 – 2.3.8").state).toBe("none");
     expect(row("2.2.1.3").state).toBe("notInRinf");
   });
@@ -59,7 +60,23 @@ describe("TSI OPE D2 contents", () => {
     expect(ato.state).toBe("partly"); // version and communication system on the ATO stretch not published
     expect(ato.shares!.notApplicable).toBeCloseTo(2 / 3);
     expect(rows.find((r) => r.id === "3.4.10")!.state).toBe("notPublished");
-    expect(D2_ELEMENTS.filter((e) => e.source.type === "later").map((e) => (e.source as { part: number }).part).sort()).not.toContain(2);
+  });
+
+  it("says when the tunnels on the route have no safety details", () => {
+    expect(row("3.2.3", "Tunnels: walkways").state).toBe("notPublished");
+    const withDetails = d2Contents({ ...rb, items: items.map((i) => (i.kind === "tunnel" ? { ...i, data: { details: { walkway: "Yes" } } } : i)) });
+    expect(withDetails.find((r) => r.id === "3.2.3" && r.title.startsWith("Tunnels: walkways"))!.state).toBe("shown");
+  });
+
+  it("parses document references and words tunnel details", () => {
+    expect(parseDocuments("Rules.pdf <https://x/1/download>\nhttps://x/2")).toEqual([{ name: "Rules.pdf", url: "https://x/1/download" }, { name: "Document", url: "https://x/2" }]);
+    expect(tunnelDetailsText({ walkway: "Yes", evacuationPoints: "No", fireCategory: "A", doc: "x" })).toBe("walkways, no evacuation and rescue points, fire category A");
+    expect(tunnelDetailsText({ doc: "x" })).toBeUndefined();
+  });
+
+  it("says when the route runs over no RINF track", () => {
+    const off = d2Contents({ items, length: 3000, stretches: [{ start: 0, end: 3000 }] });
+    expect(off.find((r) => r.id === "3.3.1")!.state).toBe("noTrack");
   });
 
   it("doesn't call parameters unpublished on a bundle without section parameters", () => {

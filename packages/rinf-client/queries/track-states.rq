@@ -19,7 +19,12 @@ SELECT ?track ?state ?prop WHERE { GRAPH {{graph}} {
     era:trainIntegrityOnBoardRequired era:bigMetalMass era:etcsDegradedSituation
     era:atoGradeAutomation era:atoSystemVersion era:atoCommunicationSystem
     era:eddyCurrentBraking era:magneticBraking era:trackDirection
-    era:operationalRegimeType era:operatingLanguage
+    era:operationalRegimeType era:operatingLanguage era:infrastructureManager
+    era:conditionsAppliedRegenerativeBraking era:documentRestrictionPowerConsumption era:documentRestrictionPositionContactLineSeparation
+    era:switchProtectControlWarning era:conditionsSwitchTrainProtectionSystems era:conditionsSwitchClassBSystems
+    era:gsmROptionalFunctions era:radioNetworkId era:switchRadioSystem era:instructionsSwitchRadioSystems
+    era:eddyCurrentBrakingConditionsDocument era:magneticBrakingConditionsDocument
+    era:linesideDistanceIndication era:existenceOfIndustrialRisk
   }
   ?track a era:Track .
   {
