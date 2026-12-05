@@ -6,6 +6,7 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ### Added
 
+- **Route book contents (TSI OPE D2)** in the routebook panel: every element of Appendix D2 of the TSI OPE (what the infrastructure manager provides for the route book) with its state on this route: shown, partly published, not applicable, not yet available or not published (as the IM declares in RINF), none on this route, not in Routebook yet, or not in RINF. The catalogue is `D2_ELEMENTS` and `d2Contents(routebook)` in `@routebook/routebook`. Part of #16.
 - **RINF UAT next to PROD**, as in RINF Atlas: `ROUTEBOOK_ENVIRONMENTS=prod,uat` serves ERA's acceptance environment next to the published register, with a PROD / UAT switch next to the app's name and `?env=uat` in the URL. UAT is fetched from its own endpoint into `<data>/uat/web`, served under `uat/`, cached apart offline, and marked amber, in the page title and in the printed footer. One sync keeps both current, one environment after the other (`routebook sync --env prod,uat`; `ROUTEBOOK_UAT_DATASETS`, `ROUTEBOOK_UAT_SPARQL_ENDPOINT`, `ROUTEBOOK_UAT_DATASETS_API`); the CLI takes `--env uat` for every command. The Datasets dialog names the environment and `/healthz` reports UAT under `environments`.
 
 ### Fixed
