@@ -680,3 +680,5 @@ body:not([data-env="prod"]) .env select { color: var(--amber-ink); background-co
 @media (max-width: 1000px) { body[data-view="strip"] .layout, body[data-view="schematic"] .layout { grid-template-rows: 72vh minmax(0, 1fr); } }
 /* offline (the service worker serves the saved app and data) */
 body.offline .status::after { content: " · Offline: routes and maps you opened before"; color: var(--amber-ink); }
+.rb-docs { display: flex; flex-wrap: wrap; gap: 2px var(--space-2); }
+.rb-docs a { overflow-wrap: anywhere; }

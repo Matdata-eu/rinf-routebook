@@ -203,7 +203,7 @@ export function buildRoutebook({ index, route, from, to, endpointModes }: BuildR
         label: tunnel.label ?? tunnel.ident ?? "tunnel",
         quality: "derived",
         source: tunnel.id,
-        data: { ident: tunnel.ident, length: tunnel.length, rinfEnd: end },
+        data: { ident: tunnel.ident, length: tunnel.length, rinfEnd: end, ...(tunnel.details ? { details: tunnel.details } : {}) },
       });
     }
     for (const ref of index.platformsByNe.get(step.ne) ?? []) {
@@ -245,7 +245,7 @@ export function buildRoutebook({ index, route, from, to, endpointModes }: BuildR
 
   for (const { tunnel, min, max } of tunnelCover.values()) {
     const base = { kind: "tunnel" as const, label: tunnel.label ?? tunnel.ident ?? "tunnel", quality: "derived" as const, source: tunnel.id };
-    const data = { ident: tunnel.ident, length: tunnel.length };
+    const data = { ident: tunnel.ident, length: tunnel.length, ...(tunnel.details ? { details: tunnel.details } : {}) };
     // a boundary at the very start/end of the route means the route starts/ends inside the tunnel
     if (min > 1) push(undefined, { ...base, distance: min, data: { ...data, boundary: "enter" } });
     if (max < route.length - 1) push(undefined, { ...base, distance: max, data: { ...data, boundary: "exit" } });

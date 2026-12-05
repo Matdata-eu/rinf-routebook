@@ -25,7 +25,7 @@ export const D2_GROUP_LABELS: Record<D2Group, string> = {
  * How Routebook fills a D2 element:
  * - route: always there once there is a route (the route itself, its sections of line)
  * - items: routebook items of these kinds
- * - opData: what the route's operational point items carry under data[field]
+ * - itemData: what the route's items of these kinds carry under data[field]
  * - params: section parameters of the tracks the route runs on (stretches)
  * - speed: the track's maximum permitted speed (stretches)
  * - later: RINF carries it, Routebook doesn't read it yet (the part of issue #16 that adds it)
@@ -34,7 +34,7 @@ export const D2_GROUP_LABELS: Record<D2Group, string> = {
 export type D2Source =
   | { type: "route" }
   | { type: "items"; kinds: ItemKind[] }
-  | { type: "opData"; field: "platforms" | "servicing" }
+  | { type: "itemData"; kinds: ItemKind[]; field: string; /** state when items of the kind are there without it */ absent?: "none" | "notPublished" }
   | { type: "params"; keys: string[] }
   | { type: "speed" }
   | { type: "later"; part: number }
@@ -64,32 +64,36 @@ export const D2_ELEMENTS: D2Element[] = [
   { id: "2.3.1 / 2.3.2", title: "Operational point: unique id (UOPID) and type", group: "ops", source: { type: "items", kinds: ["origin", "op", "destination"] } },
   { id: "2.3.3", title: "Signals protecting danger points inside operational points", group: "ops", source: { type: "items", kinds: ["signal"] }, note: "With the distance to the danger point where RINF gives it" },
   { id: "2.3.4", title: "Tracks and switches", group: "ops", source: { type: "items", kinds: ["switch"] }, note: "Schematic view" },
-  { id: "2.3.5 – 2.3.8", title: "Platforms: id, length, height, curvature", group: "ops", source: { type: "opData", field: "platforms" } },
-  { id: "2.3.10", title: "Fixed servicing installations", group: "ops", source: { type: "opData", field: "servicing" } },
+  { id: "2.3.5 – 2.3.8", title: "Platforms: id, length, height, curvature", group: "ops", source: { type: "itemData", kinds: ["origin", "op", "destination"], field: "platforms" } },
+  { id: "2.3.10", title: "Fixed servicing installations", group: "ops", source: { type: "itemData", kinds: ["origin", "op", "destination"], field: "servicing" } },
   { id: "3.1.1 / 3.1.2", title: "Section of line extremities", group: "lineGeneral", source: { type: "items", kinds: ["origin", "op", "destination"] } },
-  { id: "3.1.3", title: "Lineside distance indications", group: "lineGeneral", source: { type: "items", kinds: ["kmPost"] }, note: "Positions only; frequency and appearance come later" },
+  { id: "3.1.3", title: "Lineside distance indications: frequency, appearance, positioning", group: "lineGeneral", source: { type: "params", keys: ["linesideDistance"] }, note: "Km posts are in the routebook list" },
   { id: "3.1.4", title: "Maximum permitted speed", group: "lineGeneral", source: { type: "speed" }, note: "Per track; RINF has no speed profile" },
   { id: "3.1.7", title: "GSM-R version", group: "lineGeneral", source: { type: "params", keys: ["gsmR"] } },
-  { id: "3.1.7", title: "Optional GSM-R functions", group: "lineGeneral", source: { type: "later", part: 4 } },
+  { id: "3.1.7", title: "Optional GSM-R functions", group: "lineGeneral", source: { type: "params", keys: ["gsmROptional"] } },
   { id: "3.2.1 / 3.2.2", title: "Gradient profile and location", group: "lineSpecific", source: { type: "items", kinds: ["gradient"] }, note: "Approximate, read from the free-text profile" },
   { id: "3.2.3", title: "Tunnels: location, name, length", group: "lineSpecific", source: { type: "items", kinds: ["tunnel"] } },
-  { id: "3.2.3", title: "Tunnels: walkways, evacuation points, safe areas, fire category, emergency plan", group: "lineSpecific", source: { type: "later", part: 4 } },
-  { id: "3.2.4", title: "Non-stopping areas", group: "lineSpecific", source: { type: "later", part: 4 } },
-  { id: "3.2.5", title: "Industrial risks", group: "lineSpecific", source: { type: "later", part: 4 } },
+  { id: "3.2.3", title: "Tunnels: walkways, evacuation points, fire category, emergency plan", group: "lineSpecific", source: { type: "itemData", kinds: ["tunnel"], field: "details", absent: "notPublished" } },
+  { id: "3.2.4", title: "Non-stopping areas", group: "lineSpecific", source: { type: "gap", field: "specialAreas" } },
+  { id: "3.2.5", title: "Industrial risks", group: "lineSpecific", source: { type: "params", keys: ["industrialRisk"] } },
   { id: "3.2.7", title: "ETCS level, ETCS baseline, class B system", group: "lineSpecific", source: { type: "params", keys: ["etcsLevel", "etcsBaseline", "protectionLegacy"] } },
   { id: "3.2.7", title: "Operational regime", group: "lineSpecific", source: { type: "params", keys: ["operationalRegime"] } },
   { id: "3.3.1", title: "Energy supply system", group: "energy", source: { type: "params", keys: ["contactLine", "energySupply"] } },
   { id: "3.3.2", title: "Maximum train current", group: "energy", source: { type: "params", keys: ["maxTrainCurrent"] } },
-  { id: "3.3.3 / 3.3.4", title: "Restrictions on power consumption and on the position of traction units", group: "energy", source: { type: "later", part: 4 } },
+  { id: "3.3.3 / 3.3.4", title: "Restrictions on power consumption and on the position of traction units", group: "energy", source: { type: "params", keys: ["powerConsumptionDoc", "contactLineSeparationDoc"] }, note: "Documents" },
   { id: "3.3.5 / 3.3.6", title: "Neutral sections, areas to pass with lowered pantographs", group: "energy", source: { type: "items", kinds: ["separation"] } },
-  { id: "3.3.7", title: "Permission for regenerative braking", group: "energy", source: { type: "params", keys: ["regenerativeBraking"] }, note: "The conditions document comes later" },
+  { id: "3.3.7", title: "Permission for regenerative braking", group: "energy", source: { type: "params", keys: ["regenerativeBraking"] } },
+  { id: "3.3.7", title: "Conditions for regenerative braking", group: "energy", source: { type: "params", keys: ["regenerativeBrakingDoc"] }, note: "Document" },
   { id: "3.3.8", title: "Maximum current at standstill per pantograph", group: "energy", source: { type: "params", keys: ["maxCurrentStandstill"] } },
   { id: "3.4.1", title: "Train protection for degraded situations (ETCS level, other systems)", group: "ccs", source: { type: "params", keys: ["etcsDegraded", "otherProtection"] } },
-  { id: "3.4.2 / 3.4.3", title: "Boundaries between class B systems, and between ETCS and class B", group: "ccs", source: { type: "items", kinds: ["change"] }, note: "Special switch-over conditions come later" },
+  { id: "3.4.2 / 3.4.3", title: "Boundaries between class B systems, and between ETCS and class B", group: "ccs", source: { type: "items", kinds: ["change"] } },
+  { id: "3.4.2", title: "Switch-over between class B systems: whether, and special conditions", group: "ccs", source: { type: "params", keys: ["switchProtection", "switchProtectionConditions"] } },
+  { id: "3.4.3", title: "Conditions to switch over between ETCS and class B", group: "ccs", source: { type: "params", keys: ["switchEtcsClassBDoc"] }, note: "Document" },
   { id: "3.4.4", title: "Other radio systems", group: "ccs", source: { type: "params", keys: ["legacyRadio"] } },
-  { id: "3.4.4", title: "Radio network ids and switch-over instructions", group: "ccs", source: { type: "later", part: 4 } },
-  { id: "3.4.5 / 3.4.6", title: "Use of eddy current and magnetic brakes", group: "ccs", source: { type: "params", keys: ["eddyCurrentBraking", "magneticBraking"] }, note: "The conditions documents come later" },
-  { id: "3.4.7", title: "RBC ids, phone numbers and areas", group: "ccs", source: { type: "later", part: 4 } },
+  { id: "3.4.4", title: "Radio network ids and switch-over between radio systems", group: "ccs", source: { type: "params", keys: ["radioNetworkId", "switchRadio", "switchRadioDoc"] } },
+  { id: "3.4.5 / 3.4.6", title: "Use of eddy current and magnetic brakes", group: "ccs", source: { type: "params", keys: ["eddyCurrentBraking", "magneticBraking"] } },
+  { id: "3.4.5 / 3.4.6", title: "Conditions for eddy current and magnetic brakes", group: "ccs", source: { type: "params", keys: ["eddyCurrentBrakingDoc", "magneticBrakingDoc"] }, note: "Documents" },
+  { id: "3.4.7", title: "RBC ids, phone numbers and areas", group: "ccs", source: { type: "params", keys: ["rbc"] } },
   { id: "3.4.8 / 3.4.9", title: "ATO grade of automation, system version, communication system", group: "ccs", source: { type: "params", keys: ["atoGrade", "atoVersion", "atoComm"] } },
   { id: "3.4.10", title: "Big metal masses", group: "ccs", source: { type: "params", keys: ["bigMetalMass"] } },
   { id: "3.4.11", title: "Train integrity confirmed by on-board", group: "ccs", source: { type: "params", keys: ["trainIntegrity"] } },
@@ -158,8 +162,12 @@ export function d2Contents(rb: Pick<Routebook, "items" | "stretches" | "length">
         return { ...e, state: "shown" };
       case "items":
         return { ...e, state: src.kinds.some((k) => kinds.has(k)) ? "shown" : "none" };
-      case "opData":
-        return { ...e, state: rb.items.some((i) => (i.kind === "op" || i.kind === "origin" || i.kind === "destination") && Array.isArray(i.data?.[src.field]) && (i.data![src.field] as unknown[]).length > 0) ? "shown" : "none" };
+      case "itemData": {
+        const ofKind = rb.items.filter((i) => src.kinds.includes(i.kind));
+        const has = ofKind.some((i) => { const v = i.data?.[src.field]; return Array.isArray(v) ? v.length > 0 : v !== undefined && v !== null; });
+        // items of the kind without the data: RINF says nothing about it here
+        return { ...e, state: has ? "shown" : ofKind.length ? src.absent ?? "none" : "none" };
+      }
       case "later":
         return { ...e, state: "later" };
       case "gap":
@@ -192,4 +200,27 @@ export function platformText(p: Omit<Platform, "areas">): string {
   const facts = [p.length !== undefined ? `${Math.round(p.length)} m` : undefined, p.height, p.curved ? "curved" : undefined].filter(Boolean);
   const name = p.label ?? p.ident ?? "Platform";
   return facts.length ? `${name}: ${facts.join(", ")}` : name;
+}
+
+/** A document reference as the snapshot keeps it ("file name <url>", or the url alone), one per line. */
+export function parseDocuments(value: string): Array<{ name: string; url: string }> {
+  return value.split("\n").filter(Boolean).map((line) => {
+    const m = /^(.*) <(\S+)>$/.exec(line);
+    return m ? { name: m[1]!, url: m[2]! } : { name: "Document", url: line };
+  });
+}
+
+const TUNNEL_DETAIL_TEXT: Record<string, (v: string) => string | undefined> = {
+  walkway: (v) => (v === "Yes" ? "walkways" : v === "No" ? "no walkways" : undefined),
+  evacuationPoints: (v) => (v === "Yes" ? "evacuation and rescue points" : v === "No" ? "no evacuation and rescue points" : undefined),
+  emergencyPlan: (v) => (v === "Yes" ? "emergency plan" : v === "No" ? "no emergency plan" : undefined),
+  fireCategory: (v) => `fire category ${v}`,
+  nationalFireCategory: (v) => `national fire category ${v}`,
+};
+
+/** "walkways, evacuation and rescue points, fire category A" (TSI OPE D2 3.2.3); documents are left to the caller. */
+export function tunnelDetailsText(details: Record<string, string> | undefined): string | undefined {
+  if (!details) return undefined;
+  const parts = Object.keys(TUNNEL_DETAIL_TEXT).map((k) => (details[k] !== undefined ? TUNNEL_DETAIL_TEXT[k]!(details[k]!) : undefined)).filter(Boolean);
+  return parts.length ? parts.join(", ") : undefined;
 }
