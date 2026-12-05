@@ -220,7 +220,7 @@ The app ships with a demo disclaimer: a hazard-striped banner at the top ("Demo 
 { "disclaimer": false }
 ```
 
-Switching it off makes the disclaimer yours to give. Changing the wording asks every user to acknowledge the notice again.
+The default wording is legal text and is shown in English in every language of the app, until someone has checked a translation of it (`LEGAL_KEYS` in `apps/web/src/disclaimer.ts`); wording you configure is shown as you write it. Switching it off makes the disclaimer yours to give. Changing the wording asks every user to acknowledge the notice again.
 
 ## Privacy statement
 
