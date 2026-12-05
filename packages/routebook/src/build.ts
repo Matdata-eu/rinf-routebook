@@ -129,12 +129,18 @@ export class RoutebookIndex {
         }
       }
     }
-    const serviced = data.tracks.filter((t) => t.servicing?.length);
-    if (serviced.length) {
+    // serviced tracks by parent and by element, so each OP looks up only its own
+    const servicedByParent = new Map<string, Track[]>(), servicedByNe = new Map<string, Track[]>();
+    for (const t of data.tracks) {
+      if (!t.servicing?.length) continue;
+      for (const p of t.partOf) servicedByParent.set(p, [...(servicedByParent.get(p) ?? []), t]);
+      for (const ne of t.elements) servicedByNe.set(ne, [...(servicedByNe.get(ne) ?? []), t]);
+    }
+    if (servicedByParent.size || servicedByNe.size) {
       for (const op of data.ops) {
-        const area = new Set([...op.areas.map((a) => a.ne), ...op.points.map((p) => p.ne)]);
         const found = new Set<Servicing>();
-        for (const t of serviced) if (t.partOf.includes(op.id) || t.elements.some((ne) => area.has(ne))) for (const s of t.servicing!) found.add(s);
+        const tracks = [...(servicedByParent.get(op.id) ?? []), ...[...op.areas.map((a) => a.ne), ...op.points.map((p) => p.ne)].flatMap((ne) => servicedByNe.get(ne) ?? [])];
+        for (const t of tracks) for (const s of t.servicing!) found.add(s);
         if (found.size) this.servicingOfOp.set(op.id, [...found]);
       }
     }

@@ -74,6 +74,11 @@ describe("TSI OPE D2 contents", () => {
     expect(tunnelDetailsText({ doc: "x" })).toBeUndefined();
   });
 
+  it("says when the route runs over no RINF track", () => {
+    const off = d2Contents({ items, length: 3000, stretches: [{ start: 0, end: 3000 }] });
+    expect(off.find((r) => r.id === "3.3.1")!.state).toBe("noTrack");
+  });
+
   it("doesn't call parameters unpublished on a bundle without section parameters", () => {
     expect(d2Contents({ items, length: 3000 }).find((r) => r.id === "3.3.1")!.state).toBe("later");
   });

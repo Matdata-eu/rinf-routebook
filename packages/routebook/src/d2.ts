@@ -105,11 +105,12 @@ export const D2_ELEMENTS: D2Element[] = [
  * - shown: in the routebook; for section parameters, declared (a value or "not applicable") on all of the route
  * - partly: section parameter with a value on part of the route, missing on the rest
  * - notApplicable, notYetAvailable, notPublished: what the IM declares where there is no value (as for section parameters)
+ * - noTrack: the route runs (mostly) over elements that belong to no RINF track
  * - none: Routebook reads it, and RINF lists none on this route
  * - later: RINF carries it, Routebook doesn't show it yet
  * - notInRinf: RINF has no way to state it
  */
-export type D2State = "shown" | "partly" | "notApplicable" | "notYetAvailable" | "notPublished" | "none" | "later" | "notInRinf";
+export type D2State = "shown" | "partly" | "notApplicable" | "notYetAvailable" | "notPublished" | "noTrack" | "none" | "later" | "notInRinf";
 
 export const D2_STATE_LABELS: Record<D2State, string> = {
   shown: "Shown",
@@ -117,6 +118,7 @@ export const D2_STATE_LABELS: Record<D2State, string> = {
   notApplicable: PARAM_STATE_LABELS.notApplicable,
   notYetAvailable: PARAM_STATE_LABELS.notYetAvailable,
   notPublished: PARAM_STATE_LABELS.notPublished,
+  noTrack: PARAM_STATE_LABELS.noTrack,
   none: "None on this route",
   later: "Not in Routebook yet",
   notInRinf: "Not in RINF",
@@ -147,8 +149,9 @@ function stateOfShares(shares: Record<ParamState, number>): D2State {
   if (shares.value > 0) return shares.value + shares.notApplicable >= DECLARED ? "shown" : "partly";
   if (shares.notApplicable >= DECLARED) return "notApplicable";
   // no value anywhere: the declaration that covers most of the route
-  const order: Array<"notApplicable" | "notYetAvailable" | "notPublished"> = ["notYetAvailable", "notApplicable", "notPublished"];
-  return order.reduce((best, st) => (shares[st] > shares[best] ? st : best), "notPublished" as "notApplicable" | "notYetAvailable" | "notPublished");
+  type Empty = "notApplicable" | "notYetAvailable" | "notPublished" | "noTrack";
+  const order: Empty[] = ["notYetAvailable", "notApplicable", "notPublished", "noTrack"];
+  return order.reduce((best, st) => (shares[st] > shares[best] ? st : best), "notPublished" as Empty);
 }
 
 /** Every D2 element with its state on this route. */
@@ -178,7 +181,7 @@ export function d2Contents(rb: Pick<Routebook, "items" | "stretches" | "length">
         if (!hasStretches) return { ...e, state: "later" };
         const readers = src.type === "speed"
           ? [(s: Stretch): ParamState => (s.speed !== undefined ? "value" : s.track ? paramOf(s, "speed").state : "noTrack")]
-          : src.keys.map((k) => (s: Stretch): ParamState => paramOf(s, k).state);
+          : src.keys.map((k) => (s: Stretch): ParamState => (s.track ? paramOf(s, k).state : "noTrack"));
         const shares = sharesOf(rb, readers);
         return { ...e, state: stateOfShares(shares), shares };
       }
