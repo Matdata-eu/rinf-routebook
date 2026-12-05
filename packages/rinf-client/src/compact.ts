@@ -18,6 +18,8 @@ export type WebPart = (typeof WEB_PARTS)[number];
 export interface WebBundleMeta extends SnapshotMeta {
   /** token -> IRI prefix */
   prefixes: Record<string, string>;
+  /** the optional parts this bundle has (OPTIONAL_WEB_PARTS); older bundles have none and lack the field */
+  optionalParts?: Array<(typeof OPTIONAL_WEB_PARTS)[number]>;
 }
 
 type Json = null | boolean | number | string | Json[] | { [k: string]: Json };
@@ -126,8 +128,9 @@ export function toWebBundle(
     const value = part === "geometry" ? geometry : snapshot[part];
     out[part] = walk(value as unknown as Json, compact);
   }
-  out.meta = { ...(out.meta as object), prefixes } satisfies Partial<WebBundleMeta>;
   if (snapshot.labels?.length) out.labels = walk(snapshot.labels as unknown as Json, compact);
+  const optionalParts = OPTIONAL_WEB_PARTS.filter((part) => out[part] !== undefined);
+  out.meta = { ...(out.meta as object), prefixes, ...(optionalParts.length ? { optionalParts } : {}) } satisfies Partial<WebBundleMeta>;
   const extras: Record<string, unknown> = {};
   for (const [name, value] of Object.entries(opts.extras ?? {})) extras[name] = compactIris(value, prefixes);
   return { ...out, ...extras };

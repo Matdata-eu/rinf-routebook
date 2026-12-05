@@ -32,9 +32,12 @@ export async function loadBundle(baseUrl: string, fetchImpl: typeof fetch = fetc
       return [part, await res.json()] as const;
     }),
   );
-  // parts older bundles lack (labels.json: code list labels in every language)
+  // parts not every bundle has (labels.json: code list labels in every language); meta lists the
+  // ones this bundle has, so older bundles cause no 404s
+  const meta = Object.fromEntries(parts).meta as WebBundleMeta;
+  const listed = new Set(meta.optionalParts ?? []);
   const optional = await Promise.all(
-    OPTIONAL_WEB_PARTS.map((part) =>
+    OPTIONAL_WEB_PARTS.filter((part) => listed.has(part)).map((part) =>
       fetchImpl(`${baseUrl}/${part}.json`)
         .then((r) => (r.ok ? r.json() : undefined))
         .catch(() => undefined)
