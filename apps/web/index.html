@@ -23,63 +23,68 @@
     <div id="print-stamp" class="print-stamp" aria-hidden="true" hidden></div>
     <header class="topbar">
       <h1 class="brand"><svg class="brand-mark" viewBox="0 0 48 48" aria-hidden="true"><g transform="translate(0 -1)" fill="none" stroke="currentColor" stroke-width="3.6" stroke-linejoin="round"><path d="M9.1 32 H11.4"/><path d="M24.6 32 H38.9"/><path d="M22.67 27.33 L35 15 H38.9"/><circle cx="5.5" cy="32" r="3.6"/><circle cx="42.5" cy="32" r="3.6"/><circle cx="42.5" cy="15" r="3.6"/><circle cx="18" cy="32" r="6.6"/><circle cx="18" cy="32" r="2.4" fill="currentColor" stroke="none"/></g></svg><span id="brand">Route<b>Book</b></span></h1>
+      <label class="env" hidden>
+        <span class="sr-only" data-i18n="ui.env">RINF environment</span>
+        <select id="env-select" aria-label="RINF environment" data-i18n-aria-label="ui.env"></select>
+      </label>
       <div class="query">
       <form class="picker" autocomplete="off">
         <div class="field" hidden>
-          <label for="dataset">Network</label>
-          <select id="dataset" title="RINF dataset"></select>
+          <label for="dataset" data-i18n="ui.network">Network</label>
+          <select id="dataset" title="RINF dataset" data-i18n-title="ui.networkTitle"></select>
         </div>
         <div class="field">
-          <label for="from">From</label>
-          <input id="from" type="search" placeholder="Station name or code" spellcheck="false" />
+          <label for="from" data-i18n="ui.from">From</label>
+          <input id="from" type="search" placeholder="Station name or code" data-i18n-placeholder="ui.stationPlaceholder" spellcheck="false" />
         </div>
-        <button id="swap" type="button" class="btn icon" title="Swap origin and destination" aria-label="Swap origin and destination">⇅</button>
+        <button id="swap" type="button" class="btn icon" title="Swap origin and destination" aria-label="Swap origin and destination" data-i18n-title="ui.swap" data-i18n-aria-label="ui.swap">⇅</button>
         <div class="field">
-          <label for="to">To</label>
-          <input id="to" type="search" placeholder="Station name or code" spellcheck="false" />
+          <label for="to" data-i18n="ui.to">To</label>
+          <input id="to" type="search" placeholder="Station name or code" data-i18n-placeholder="ui.stationPlaceholder" spellcheck="false" />
         </div>
-        <button id="clear" type="button" class="btn" title="Clear route">Clear</button>
+        <button id="clear" type="button" class="btn" title="Clear route" data-i18n-title="ui.clearTitle" data-i18n="ui.clear">Clear</button>
       </form>
       <div id="status" class="status" role="status" aria-live="polite"></div>
       </div>
-      <button id="datasets-btn" type="button" class="btn chip" hidden title="Which RINF datasets this Routebook works on"></button>
-      <button id="help-btn" type="button" class="btn icon round-toggle" aria-label="Help" title="How to use RouteBook">?</button>
-      <button id="theme" type="button" class="btn icon theme-toggle" aria-pressed="false" aria-label="Dark theme" title="Switch to the dark theme"><svg viewBox="0 0 24 24" aria-hidden="true" class="ic-moon"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg><svg viewBox="0 0 24 24" aria-hidden="true" class="ic-sun"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg></button>
+      <button id="datasets-btn" type="button" class="btn chip" hidden title="Which RINF datasets this Routebook works on" data-i18n-title="ui.datasetsTitle"></button>
+      <label class="lang-pick"><span class="sr-only" data-i18n="lang.label">Language</span><select id="lang-select"></select></label>
+      <button id="help-btn" type="button" class="btn icon round-toggle" aria-label="Help" title="How to use RouteBook" data-i18n-aria-label="ui.help" data-i18n-title="ui.helpTitle">?</button>
+      <button id="theme" type="button" class="btn icon theme-toggle" aria-pressed="false" aria-label="Dark theme" title="Switch to the dark theme" data-i18n-aria-label="ui.darkTheme" data-i18n-title="theme.toDark"><svg viewBox="0 0 24 24" aria-hidden="true" class="ic-moon"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg><svg viewBox="0 0 24 24" aria-hidden="true" class="ic-sun"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg></button>
     </header>
     <main class="layout">
       <div class="stage">
-        <div class="view-tabs" role="tablist" aria-label="View">
-          <button id="tab-map" type="button" role="tab" aria-selected="true" aria-controls="map">Map</button>
-          <button id="tab-schematic" type="button" role="tab" aria-selected="false" aria-controls="schematic">Schematic</button>
-          <button id="tab-strip" type="button" role="tab" aria-selected="false" aria-controls="strip" title="The route as a line strip: speed, gradient, energy, train protection and radio, with times">Strip</button>
-          <button id="tab-drive" type="button" role="tab" aria-selected="false" aria-controls="map" title="Follow a train along the route, satnav style">Drive</button>
+        <div class="view-tabs" role="tablist" aria-label="View" data-i18n-aria-label="ui.view">
+          <button id="tab-map" type="button" role="tab" aria-selected="true" aria-controls="map" data-i18n="ui.tabMap">Map</button>
+          <button id="tab-schematic" type="button" role="tab" aria-selected="false" aria-controls="schematic" data-i18n="ui.tabSchematic">Schematic</button>
+          <button id="tab-strip" type="button" role="tab" aria-selected="false" aria-controls="strip" title="The route as a line strip: speed, gradient, energy, train protection and radio, with times" data-i18n-title="ui.tabStripTitle" data-i18n="ui.tabStrip">Strip</button>
+          <button id="tab-drive" type="button" role="tab" aria-selected="false" aria-controls="map" title="Follow a train along the route, satnav style" data-i18n-title="ui.tabDriveTitle" data-i18n="ui.tabDrive">Drive</button>
         </div>
-        <div id="map" class="map" role="tabpanel" aria-label="Map"></div>
-        <section id="schematic" class="schematic" role="tabpanel" aria-label="Schematic track layout" hidden>
+        <div id="map" class="map" role="tabpanel" aria-label="Map" data-i18n-aria-label="ui.tabMap"></div>
+        <section id="schematic" class="schematic" role="tabpanel" aria-label="Schematic track layout" data-i18n-aria-label="ui.schematicAria" hidden>
           <div class="sch-tools">
-            <button id="sch-out" type="button" class="btn icon" title="Zoom out" aria-label="Zoom out">−</button>
-            <button id="sch-in" type="button" class="btn icon" title="Zoom in (or Ctrl / Cmd + mouse wheel)" aria-label="Zoom in">+</button>
-            <button id="sch-fit" type="button" class="btn" title="Zoom the whole route into the view">Fit</button>
+            <button id="sch-out" type="button" class="btn icon" title="Zoom out" aria-label="Zoom out" data-i18n-title="ui.zoomOut" data-i18n-aria-label="ui.zoomOut">−</button>
+            <button id="sch-in" type="button" class="btn icon" title="Zoom in (or Ctrl / Cmd + mouse wheel)" aria-label="Zoom in" data-i18n-title="ui.zoomInTitle" data-i18n-aria-label="ui.zoomIn">+</button>
+            <button id="sch-fit" type="button" class="btn" title="Zoom the whole route into the view" data-i18n-title="ui.fitTitle" data-i18n="ui.fit">Fit</button>
             <span id="sch-status" class="sch-status" role="status" aria-live="polite"></span>
             <span class="sch-legend">
-              <span><i class="lg lg-route"></i>route</span>
-              <span><i class="lg lg-running"></i>running track</span>
-              <span><i class="lg lg-siding"></i>siding</span>
-              <span><i class="lg lg-switch"></i>switch</span>
-              <span class="muted">Up = left of the direction of travel. Open line is compressed.</span>
+              <span><i class="lg lg-route"></i><span data-i18n="ui.lgRoute">route</span></span>
+              <span><i class="lg lg-running"></i><span data-i18n="ui.lgRunning">running track</span></span>
+              <span><i class="lg lg-siding"></i><span data-i18n="ui.lgSiding">siding</span></span>
+              <span><i class="lg lg-switch"></i><span data-i18n="ui.lgSwitch">switch</span></span>
+              <span class="muted" data-i18n="ui.lgNote">Up = left of the direction of travel. Open line is compressed.</span>
             </span>
           </div>
           <div id="sch-scroll" class="sch-scroll"></div>
         </section>
-        <section id="strip" class="line-strip" role="tabpanel" aria-label="Line strip" hidden></section>
+        <section id="strip" class="line-strip" role="tabpanel" aria-label="Line strip" data-i18n-aria-label="ui.stripAria" hidden></section>
       </div>
       <aside class="panel">
         <details class="filters-box">
-          <summary>Show in routebook</summary>
+          <summary data-i18n="ui.filters">Show in routebook</summary>
           <div id="filters" class="filters"></div>
         </details>
         <section id="routebook" class="routebook"></section>
-        <footer class="panel-foot"><span id="meta"></span> · <span id="rinf-credit">RINF data © European Union Agency for Railways</span> · <a href="https://github.com/Matdata-eu/rinf-routebook" target="_blank" rel="noopener">RouteBook</a>, open source (MIT) by <a href="https://matdata.eu" target="_blank" rel="noopener">MatData</a> · <a href="https://github.com/Matdata-eu/rinf-routebook/issues" target="_blank" rel="noopener">Report an issue</a><span id="privacy" hidden> · <a target="_blank" rel="noopener"></a></span></footer>
+        <footer class="panel-foot"><span id="meta"></span> · <span id="rinf-credit">RINF data © European Union Agency for Railways</span> · <a href="https://github.com/Matdata-eu/rinf-routebook" target="_blank" rel="noopener">RouteBook</a><span data-i18n="ui.openSourceBy">, open source (MIT) by </span><a href="https://matdata.eu" target="_blank" rel="noopener">MatData</a> · <a href="https://github.com/Matdata-eu/rinf-routebook/issues" target="_blank" rel="noopener" data-i18n="ui.reportIssue">Report an issue</a><span id="privacy" hidden> · <a target="_blank" rel="noopener"></a></span></footer>
       </aside>
     </main>
     <script type="module" src="/src/main.ts"></script>

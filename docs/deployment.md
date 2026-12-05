@@ -70,6 +70,18 @@ Combine graphs into one dataset with your own id, name and data credit:
 docker compose run --rm routebook routebook fetch --dataset benelux --graph 0088 --graph 0084 --name Benelux --im "Infrabel, ProRail"
 ```
 
+### PROD and UAT
+
+ERA publishes RINF in two environments, as [RINF Atlas](https://rinf-atlas.matdata.eu) calls them: **PROD**, the published register, and **UAT**, ERA's acceptance environment, where infrastructure managers test their uploads and ERA tries the next version of the ontology (in December 2026: v4.0.0 on UAT, v3.3.4 on PROD). Each has its own SPARQL repository and dataset explorer. A deployment serves PROD alone unless told otherwise:
+
+```bash
+ROUTEBOOK_ENVIRONMENTS=prod,uat     # in .env; the first one is what the app opens on
+```
+
+The app then has a **PROD / UAT** switch next to its name, as in RINF Atlas, and `?env=uat` in the URL. The two never mix: UAT is fetched from its own endpoint into its own folder (`<data>/uat/web`, next to PROD's `<data>/web`), served under `uat/` (`uat/datasets.json`, `uat/<id>/…`), cached apart by the browser and the offline app, and shown with an amber switch, `(UAT)` in the page title and in the footer of every printed routebook. The Datasets dialog names the environment and its Atlas links open Atlas in the same one. Operational points keep their codes in both, so switching keeps the route.
+
+One `routebook sync` keeps both current, one environment after the other, so two large fetches never run at the same time. UAT takes the same `ROUTEBOOK_DATASETS` as PROD unless `ROUTEBOOK_UAT_DATASETS` says otherwise; `ROUTEBOOK_UAT_SPARQL_ENDPOINT` and `ROUTEBOOK_UAT_DATASETS_API` point it elsewhere (UAT never falls back to PROD's endpoint). With the CLI: `routebook fetch --env uat --dataset NOR`, `routebook sync --env prod,uat`. Until the first UAT fetch is done the app says that there is no UAT data yet. `GET /healthz` reports UAT's catalogue under `environments.uat`. A static build (see below) holds PROD only.
+
 ### Which dataset the app is working on
 
 Every fetch records what ERA published for each named graph of the dataset: the infrastructure manager, the ERA dataset id and file name, the publication date and the triple count, read from the [RINF dataset explorer](https://rinf.data.era.europa.eu) API and the repository (the same calls [RINF Atlas](https://github.com/Matdata-eu/rinf-atlas) makes). The app shows it:
@@ -208,7 +220,7 @@ The app ships with a demo disclaimer: a hazard-striped banner at the top ("Demo 
 { "disclaimer": false }
 ```
 
-Switching it off makes the disclaimer yours to give. Changing the wording asks every user to acknowledge the notice again.
+The default wording is legal text and is shown in English in every language of the app, until someone has checked a translation of it (`LEGAL_KEYS` in `apps/web/src/disclaimer.ts`); wording you configure is shown as you write it. Switching it off makes the disclaimer yours to give. Changing the wording asks every user to acknowledge the notice again.
 
 ## Privacy statement
 
@@ -241,6 +253,9 @@ Environment variables of the server and the container:
 | Variable | Default | Meaning |
 |---|---|---|
 | `ROUTEBOOK_DATASETS` | `NOR` in Compose, none in the image | Datasets to fetch and keep current (comma or space separated ids, or `all`). Without it, the sync keeps the datasets that are already there. |
+| `ROUTEBOOK_ENVIRONMENTS` | `prod` | RINF environments to serve and keep current: `prod`, `uat` or both (`prod,uat`), the first the app's default; see [PROD and UAT](#prod-and-uat). Same as `environments` in the configuration. |
+| `ROUTEBOOK_UAT_DATASETS` | `ROUTEBOOK_DATASETS` | The datasets to keep for UAT, when they differ from PROD's. |
+| `ROUTEBOOK_UAT_SPARQL_ENDPOINT`, `ROUTEBOOK_UAT_DATASETS_API` | ERA's UAT repository and explorer | Like `ROUTEBOOK_SPARQL_ENDPOINT` and `ROUTEBOOK_DATASETS_API`, for UAT. |
 | `ROUTEBOOK_SYNC_MINUTES` | `60` in the image, `0` otherwise | How often `routebook sync` compares the data with ERA and fetches what changed; `0` switches it off (the container then fetches the missing datasets once on start). |
 | `ROUTEBOOK_REFRESH` | `0` | `1` fetches every dataset again on start. |
 | `ROUTEBOOK_DEFAULT_DATASET` | first dataset | Same as `defaultDataset`. |
@@ -257,7 +272,7 @@ Environment variables of the server and the container:
 | `ROUTEBOOK_PRIVACY_URL`, `ROUTEBOOK_PRIVACY_FILE` | none | Privacy statement link or file, see [above](#privacy-statement). |
 | `ROUTEBOOK_CONFIG_FILE` | `/config/config.json` in the image, `./config.json` otherwise | The configuration file. |
 | `ROUTEBOOK_CONFIG` | none | The configuration as JSON in one variable; its keys replace those of the file. |
-| `ROUTEBOOK_DATA_DIR` | `/data` in the image, `./data` otherwise | Web bundles (`web/<id>`) and, from `routebook fetch` or with `ROUTEBOOK_KEEP_SNAPSHOTS`, RINF snapshots (`snapshots/<id>`). |
+| `ROUTEBOOK_DATA_DIR` | `/data` in the image, `./data` otherwise | Web bundles (`web/<id>`) and, from `routebook fetch` or with `ROUTEBOOK_KEEP_SNAPSHOTS`, RINF snapshots (`snapshots/<id>`); UAT's in `uat/web` and `uat/snapshots`. |
 | `ROUTEBOOK_SPARQL_ENDPOINT` | `https://graph.data.era.europa.eu/repositories/rinf-plus` | SPARQL endpoint for `fetch` and `datasets`. |
 | `ROUTEBOOK_DATASETS_API` | the explorer of the endpoint (`https://rinf.data.era.europa.eu/api/v1`) | ERA dataset explorer API, for the publication date and id of each dataset; `none` skips it. |
 | `PORT`, `HOST` | `8080`, `0.0.0.0` in the image | Where the server listens. |

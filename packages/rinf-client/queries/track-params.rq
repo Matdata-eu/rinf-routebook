@@ -1,11 +1,13 @@
-# Track-level parameters a driver needs per section: energy, train protection, radio, gauge.
+# Track-level parameters a driver needs per section: energy, train protection, radio, gauge, and the
+# other TSI OPE Appendix D2 elements RINF keeps per track or per section of line (see docs/tsi-ope-d2.md).
 # {{graph}} is replaced by the country named graph IRI (Norway: <http://data.europa.eu/949/graph/0076>).
 # ?key is Routebook's name for the parameter (see packages/routebook/src/params.ts); ?label is the
 # SKOS preferred label of a concept value, from ERA's RINF code lists.
 PREFIX era:  <http://data.europa.eu/949/>
+PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
 PREFIX skos: <http://www.w3.org/2004/02/skos/core#>
 
-SELECT ?track ?key ?v ?label WHERE {
+SELECT ?track ?key ?v ?label ?docName WHERE {
   GRAPH {{graph}} {
     ?track a era:Track .
     {
@@ -17,6 +19,19 @@ SELECT ?track ?key ?v ?label WHERE {
         ("gauge" era:wheelSetGauge)
         ("gauging" era:gaugingProfile)
         ("pantographHead" era:tsiPantographHead)
+        ("bigMetalMass" era:bigMetalMass)
+        ("etcsDegraded" era:etcsDegradedSituation)
+        ("atoGrade" era:atoGradeAutomation)
+        ("atoVersion" era:atoSystemVersion)
+        ("atoComm" era:atoCommunicationSystem)
+        ("eddyCurrentBraking" era:eddyCurrentBraking)
+        ("magneticBraking" era:magneticBraking)
+        ("trackDirection" era:trackDirection)
+        ("gsmROptional" era:gsmROptionalFunctions)
+        ("radioNetworkId" era:radioNetworkId)
+        ("switchProtection" era:switchProtectControlWarning)
+        ("switchProtectionConditions" era:conditionsSwitchTrainProtectionSystems)
+        ("switchRadio" era:switchRadioSystem)
       }
       ?track ?p ?v .
     } UNION {
@@ -24,8 +39,11 @@ SELECT ?track ?key ?v ?label WHERE {
         ("contactLine" era:contactLineSystem era:contactLineSystemType)
         ("energySupply" era:contactLineSystem era:energySupplySystem)
         ("maxTrainCurrent" era:contactLineSystem era:maxTrainCurrent)
+        ("maxCurrentStandstill" era:contactLineSystem era:maxCurrentStandstillPantograph)
+        ("regenerativeBraking" era:contactLineSystem era:conditionalRegenerativeBrake)
         ("etcsLevel" era:etcs era:etcsLevelType)
         ("etcsBaseline" era:etcs era:etcsBaseline)
+        ("trainIntegrity" era:etcs era:trainIntegrityOnBoardRequired)
         ("lineCategory" era:trackLoadCapability era:loadCapabilityLineCategory)
         ("raisedPantographs.number" era:trackRaisedPantographsDistanceAndSpeed era:raisedPantographsNumber)
         ("raisedPantographs.distance" era:trackRaisedPantographsDistanceAndSpeed era:raisedPantographsDistance)
@@ -33,6 +51,53 @@ SELECT ?track ?key ?v ?label WHERE {
       }
       ?track ?p ?o .
       ?o ?q ?v .
+    } UNION {
+      # document references: the download link and the file name
+      VALUES (?key ?p) {
+        ("powerConsumptionDoc" era:documentRestrictionPowerConsumption)
+        ("contactLineSeparationDoc" era:documentRestrictionPositionContactLineSeparation)
+        ("switchEtcsClassBDoc" era:conditionsSwitchClassBSystems)
+        ("switchRadioDoc" era:instructionsSwitchRadioSystems)
+        ("eddyCurrentBrakingDoc" era:eddyCurrentBrakingConditionsDocument)
+        ("magneticBrakingDoc" era:magneticBrakingConditionsDocument)
+        ("regenerativeBrakingDoc" era:conditionsAppliedRegenerativeBraking)
+      }
+      { ?track ?p ?doc } UNION { ?track era:contactLineSystem ?cls . ?cls ?p ?doc }
+      OPTIONAL { ?doc era:documentUrl ?url }
+      OPTIONAL { ?doc rdfs:label ?docName }
+      BIND (COALESCE(STR(?url), STR(?doc)) AS ?v)
+    } UNION {
+      # the lineside distance indication node: frequency (m), appearance, positioning
+      VALUES (?key ?q) {
+        ("linesideDistance.frequency" era:linesideDistanceIndicationFrequency)
+        ("linesideDistance.appearance" era:linesideDistanceIndicationAppearance)
+        ("linesideDistance.positioning" era:linesideDistanceIndicationPositioning)
+      }
+      ?track era:linesideDistanceIndication ?ldi .
+      ?ldi ?q ?v .
+    } UNION {
+      # the radio block centre whose area the track is part of: "id, phone"
+      BIND ("rbc" AS ?key)
+      ?track era:isPartOf ?rbc .
+      ?rbc a era:RadioBlockCenter .
+      OPTIONAL { ?rbc era:rbcID ?rbcId }
+      OPTIONAL { ?rbc era:rbcPhone ?rbcPhone }
+      OPTIONAL { ?rbc rdfs:label ?rbcLabel }
+      BIND (CONCAT(COALESCE(STR(?rbcId), STR(?rbcLabel), ""), COALESCE(CONCAT(", ", STR(?rbcPhone)), "")) AS ?v)
+    } UNION {
+      # infrastructure manager code (D2 1.1), on the track or on its section of line
+      BIND ("imCode" AS ?key)
+      { ?track era:infrastructureManager ?im } UNION { { ?track era:isPartOf ?imSol } UNION { ?imSol era:hasPart ?track } ?imSol a era:SectionOfLine ; era:infrastructureManager ?im }
+      ?im (era:imCode|era:organisationCode|era:roleOf/era:organisationCode) ?v .
+    } UNION {
+      # kept on the section of line the track belongs to
+      VALUES (?key ?p) {
+        ("operationalRegime" era:operationalRegimeType)
+        ("operatingLanguage" era:operatingLanguage)
+        ("industrialRisk" era:existenceOfIndustrialRisk)
+      }
+      { ?track era:isPartOf ?sol } UNION { ?sol era:hasPart ?track }
+      ?sol a era:SectionOfLine ; ?p ?v .
     }
   }
   OPTIONAL {

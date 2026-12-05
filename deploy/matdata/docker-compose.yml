@@ -11,6 +11,9 @@ services:
       - "127.0.0.1:${ROUTEBOOK_PORT:-8081}:8080"
     environment:
       ROUTEBOOK_DATASETS: all
+      # ERA's acceptance environment next to the published register: a PROD / UAT switch in the app,
+      # UAT's data in /data/uat, fetched by the same sync after PROD's
+      ROUTEBOOK_ENVIRONMENTS: prod,uat
       ROUTEBOOK_SYNC_MINUTES: ${ROUTEBOOK_SYNC_MINUTES:-60}
       # behind the reverse proxy: the tile rate limit counts users (X-Forwarded-For), not the proxy
       ROUTEBOOK_TRUST_PROXY: "1"

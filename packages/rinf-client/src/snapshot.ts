@@ -1,4 +1,4 @@
-import { SparqlClient, type Row } from "./sparql.js";
+import { SparqlClient, loadQuery, type Row } from "./sparql.js";
 import { parseWktLineString, wktPosition } from "./wkt.js";
 import { graphProvenance, type EraOptions } from "./era.js";
 import type {
@@ -7,12 +7,15 @@ import type {
   KmPosition,
   NetRelation,
   OperationalPoint,
+  Platform,
   PointFeature,
   Separation,
+  Servicing,
   Snapshot,
   SnapshotMeta,
   Track,
   Tunnel,
+  TunnelDetail,
 } from "./types.js";
 
 const ERA = "http://data.europa.eu/949/";
@@ -94,9 +97,12 @@ export async function fetchSnapshot({ client, country, name, imName, onProgress,
     trackParams: await run("track-params"),
     trackStates: await run("track-states"),
     trackSeparations: await run("track-separations"),
+    trackPlatforms: await run("track-platforms"),
+    trackServicing: await run("track-servicing"),
     features: await run("features"),
     tunnels: await run("tunnels"),
     tunnelAreas: await run("tunnel-areas"),
+    tunnelDetails: await run("tunnel-details"),
     geometry: await run("netelement-geometry"),
   };
   const snapshot = assembleSnapshot(r, {
@@ -107,6 +113,7 @@ export async function fetchSnapshot({ client, country, name, imName, onProgress,
     ...(name ? { name } : {}),
     ...(imName ? { imName } : {}),
   });
+  snapshot.labels = await conceptLabels(client, snapshot, onProgress);
   if (provenance) {
     const opts = { ...(typeof provenance === "object" ? provenance : {}), ...(onWarning ? { onWarning } : {}) };
     snapshot.meta.provenance = await graphProvenance(client.endpoint, client.graphs, opts);
@@ -125,15 +132,72 @@ export type RawResults = Record<
   Row[]
 > &
   // section parameters (FETCH_VERSION 3), absent in results gathered before
-  Partial<Record<"trackParams" | "trackStates" | "trackSeparations", Row[]>>;
+  Partial<Record<"trackParams" | "trackStates" | "trackSeparations", Row[]>> &
+  // platforms and OP sidings (FETCH_VERSION 6)
+  Partial<Record<"trackPlatforms" | "trackServicing", Row[]>> &
+  // tunnel safety details (FETCH_VERSION 7)
+  Partial<Record<"tunnelDetails", Row[]>>;
+
+/** Concepts per labels request: keeps the query well under the endpoint's size limits. */
+const LABEL_BATCH = 200;
+
+/** The labels in every language of the code list concepts the snapshot's section parameters use. */
+export async function conceptLabels(client: SparqlClient, snapshot: Pick<Snapshot, "tracks">, onProgress?: (step: string, rows: number) => void): Promise<Array<[string, Record<string, string>]>> {
+  const iris = [...new Set(snapshot.tracks.flatMap((t) => Object.values(t.paramConcepts ?? {}).flat()))].filter((i) => /^https?:\/\/[^\s<>"{}|\\^`]+$/.test(i)).sort();
+  if (!iris.length) return [];
+  const template = await loadQuery("concept-labels");
+  const labels = new Map<string, Record<string, string>>();
+  let count = 0;
+  for (let i = 0; i < iris.length; i += LABEL_BATCH) {
+    const rows = await client.select(template.replaceAll("{{concepts}}", iris.slice(i, i + LABEL_BATCH).map((c) => `<${c}>`).join(" ")));
+    count += rows.length;
+    for (const row of rows) {
+      if (!row.c || !row.label) continue;
+      const lang = row.labelLang ?? "";
+      const l = labels.get(row.c) ?? {};
+      if (!l[lang]) l[lang] = row.label;
+      labels.set(row.c, l);
+    }
+  }
+  onProgress?.("concept-labels", count);
+  return [...labels.entries()];
+}
 
 /** The section parameters Routebook reads per track (track-params.rq), in display order. */
 export const TRACK_PARAM_KEYS = [
-  "contactLine", "energySupply", "maxTrainCurrent", "raisedPantographs", "pantographHead",
-  "protectionLegacy", "otherProtection", "etcsLevel", "etcsBaseline",
+  "contactLine", "energySupply", "maxTrainCurrent", "maxCurrentStandstill", "regenerativeBraking", "raisedPantographs", "pantographHead",
+  "protectionLegacy", "otherProtection", "etcsLevel", "etcsBaseline", "trainIntegrity", "bigMetalMass", "etcsDegraded",
+  "atoGrade", "atoVersion", "atoComm",
   "gsmR", "legacyRadio",
   "gauge", "gauging", "lineCategory",
+  "eddyCurrentBraking", "magneticBraking", "trackDirection", "operationalRegime", "operatingLanguage", "imCode",
+  "regenerativeBrakingDoc", "powerConsumptionDoc", "contactLineSeparationDoc",
+  "switchProtection", "switchProtectionConditions", "switchEtcsClassBDoc",
+  "gsmROptional", "radioNetworkId", "switchRadio", "switchRadioDoc",
+  "eddyCurrentBrakingDoc", "magneticBrakingDoc", "linesideDistance", "industrialRisk", "rbc",
 ] as const;
+
+/** Parameters whose values are document references: kept as links, not shortened to a code. */
+const DOC_KEYS = new Set<string>(["regenerativeBrakingDoc", "powerConsumptionDoc", "contactLineSeparationDoc", "switchEtcsClassBDoc", "switchRadioDoc", "eddyCurrentBrakingDoc", "magneticBrakingDoc"]);
+
+/** Fixed installations for servicing trains, by their RINF property (1.2.2.0.4). */
+const SERVICING: Record<string, Servicing> = {
+  hasToiletDischarge: "toiletDischarge",
+  hasExternalCleaning: "externalCleaning",
+  hasWaterRestocking: "waterRestocking",
+  hasRefuelling: "refuelling",
+  hasSandRestocking: "sandRestocking",
+  hasElectricShoreSupply: "electricShoreSupply",
+};
+
+/** How a yes/no parameter reads (true, false). */
+const BOOLEAN_TEXT: Partial<Record<TrackParamKey, [string, string]>> = {
+  trainIntegrity: ["Required", "Not required"],
+  bigMetalMass: ["Present", "None"],
+  switchProtection: ["Yes", "No"],
+  switchRadio: ["Yes", "No"],
+  industrialRisk: ["Present", "None"],
+};
 export type TrackParamKey = (typeof TRACK_PARAM_KEYS)[number];
 
 /**
@@ -147,6 +211,8 @@ const STATE_KEYS: Record<string, string[]> = {
   contactLineSystemType: ["contactLine"],
   energySupplySystem: ["energySupply"],
   maxTrainCurrent: ["maxTrainCurrent"],
+  maxCurrentStandstillPantograph: ["maxCurrentStandstill"],
+  conditionalRegenerativeBrake: ["regenerativeBraking"],
   trackRaisedPantographsDistanceAndSpeed: ["raisedPantographs"],
   tsiPantographHead: ["pantographHead"],
   protectionLegacySystem: ["protectionLegacy"],
@@ -154,6 +220,32 @@ const STATE_KEYS: Record<string, string[]> = {
   etcs: ["etcsLevel", "etcsBaseline"],
   etcsLevelType: ["etcsLevel"],
   etcsBaseline: ["etcsBaseline"],
+  trainIntegrityOnBoardRequired: ["trainIntegrity"],
+  bigMetalMass: ["bigMetalMass"],
+  etcsDegradedSituation: ["etcsDegraded"],
+  atoGradeAutomation: ["atoGrade"],
+  atoSystemVersion: ["atoVersion"],
+  atoCommunicationSystem: ["atoComm"],
+  eddyCurrentBraking: ["eddyCurrentBraking"],
+  magneticBraking: ["magneticBraking"],
+  trackDirection: ["trackDirection"],
+  operationalRegimeType: ["operationalRegime"],
+  operatingLanguage: ["operatingLanguage"],
+  infrastructureManager: ["imCode"],
+  conditionsAppliedRegenerativeBraking: ["regenerativeBrakingDoc"],
+  documentRestrictionPowerConsumption: ["powerConsumptionDoc"],
+  documentRestrictionPositionContactLineSeparation: ["contactLineSeparationDoc"],
+  switchProtectControlWarning: ["switchProtection"],
+  conditionsSwitchTrainProtectionSystems: ["switchProtectionConditions"],
+  conditionsSwitchClassBSystems: ["switchEtcsClassBDoc"],
+  gsmROptionalFunctions: ["gsmROptional"],
+  radioNetworkId: ["radioNetworkId"],
+  switchRadioSystem: ["switchRadio"],
+  instructionsSwitchRadioSystems: ["switchRadioDoc"],
+  eddyCurrentBrakingConditionsDocument: ["eddyCurrentBrakingDoc"],
+  magneticBrakingConditionsDocument: ["magneticBrakingDoc"],
+  linesideDistanceIndication: ["linesideDistance"],
+  existenceOfIndustrialRisk: ["industrialRisk"],
   gsmRVersion: ["gsmR"],
   legacyRadioSystem: ["legacyRadio"],
   wheelSetGauge: ["gauge"],
@@ -164,7 +256,30 @@ const STATE_KEYS: Record<string, string[]> = {
   trackSystemSeparationInfo: ["systemSeparation"],
 };
 
-/** "1 pantograph, up to 40 km/h" / "2 pantographs at least 250 m apart, up to 200 km/h" (RINF 1.1.1.2.2.4). */
+/**
+ * A document reference as Routebook keeps it: "file name <url>", or the url alone. RINF names some
+ * documents by a percent-encoded file name, which is decoded.
+ */
+export function documentText(url: string, name?: string): string {
+  let n = cleanLabel(name);
+  if (n) {
+    try {
+      n = decodeURIComponent(n);
+    } catch {
+      // keep it as it is
+    }
+  }
+  return n ? `${n} <${url}>` : url;
+}
+
+/** "every 100 m, kilometre and hectometre posts, left of the track" (RINF 1.1.1.0.0.3). */
+export function linesideDistanceText(frequency?: string, appearance?: string, positioning?: string): string | undefined {
+  const every = num(frequency);
+  const parts = [every !== undefined ? `every ${every} m` : undefined, appearance, positioning];
+  return parts.some(Boolean) ? parts.filter(Boolean).join(", ") : undefined;
+}
+
+/** "1 pantograph, up to 40 km/h" / "2 pantographs at least 250 m apart, up to 200 km/h" (RINF 1.1.1.2.3.3). */
 export function raisedPantographsText(number?: string, distance?: string, speed?: string): string | undefined {
   const n = num(number), d = num(distance), v = num(speed);
   if (n === undefined && v === undefined) return undefined;
@@ -178,9 +293,16 @@ export function raisedPantographsText(number?: string, distance?: string, speed?
  * net reference, WKT axis order, signs and exponents normalised. 3: section parameters per track
  * (energy, train protection, radio, gauge), their not-applicable / not-yet-available statements and
  * phase and system separations. 4: net relations navigable one way only (AB, BA), which were
- * dropped before.
+ * dropped before. 5: the TSI OPE D2 section parameters (regenerative braking, current at standstill,
+ * eddy current and magnetic brakes, ATO, big metal masses, train integrity, degraded ETCS level,
+ * running direction) and the section of line's operational regime and operating language. 6: the
+ * infrastructure manager code, platform edges, the sidings' servicing installations and
+ * the signals' distance to the danger point. 7: document references, lineside distance
+ * indications, radio block centres, switch-over conditions, optional GSM-R functions, radio network
+ * ids, industrial risks and the tunnels' safety details. 8: language tags of OP names, the code list
+ * concepts behind section parameter values and their labels in every language (labels.json).
  */
-export const FETCH_VERSION = 4;
+export const FETCH_VERSION = 8;
 
 /** A relation's era:navigability (…/Both, …/AB, …/BA, …/None): navigable, and in which direction only. */
 export function navigability(nav: string | undefined): Pick<NetRelation, "navigable" | "direction"> {
@@ -242,12 +364,14 @@ export function assembleSnapshot(
     const had = ops.get(row.op);
     if (had) {
       if (had.lon === undefined && p) Object.assign(had, p);
+      if (row.name && row.nameLang !== undefined && !had.names?.[row.nameLang]) had.names = { ...(had.names ?? {}), [row.nameLang]: row.name };
       continue;
     }
     ops.set(row.op, {
       id: row.op,
       uopid: row.uopid ?? "",
       name: row.name ?? "",
+      ...(row.name && row.nameLang ? { names: { [row.nameLang]: row.name } } : {}),
       ...(row.type ? { type: row.type } : {}),
       ...(p ?? {}),
       points: [],
@@ -349,6 +473,7 @@ export function assembleSnapshot(
       ...(cleanLabel(row.label) ? { label: cleanLabel(row.label)! } : {}),
       ...(row.signalType ? { signalType: row.signalType } : {}),
       ...(direction ? { direction } : {}),
+      ...(kind === "signal" && num(row.danger) !== undefined ? { dangerPoint: num(row.danger)! } : {}),
       ...kmOf(row.km, row.offKm, row.lrs),
     });
   }
@@ -374,6 +499,17 @@ export function assembleSnapshot(
     if (!t || !row.ne || start === undefined || end === undefined) continue;
     if (!once(`t|${row.t}|${row.ne}|${start}|${end}`)) continue;
     t.areas.push({ ne: row.ne, start: Math.min(start, end), end: Math.max(start, end) });
+  }
+  for (const row of r.tunnelDetails ?? []) {
+    const t = row.t && tunnels.get(row.t);
+    const key = row.key as TunnelDetail | undefined;
+    if (!t || !key || row.v === undefined) continue;
+    const flag = ["walkway", "evacuationPoints", "emergencyPlan"].includes(key) ? bool(row.v) : undefined;
+    const text = flag !== undefined ? (flag ? "Yes" : "No") : key === "doc" ? documentText(row.v, row.docName) : cleanLabel(row.label) ?? cleanLabel(row.v.startsWith("http") ? row.v.split("/").pop() : row.v);
+    if (!text) continue;
+    const details = (t.details ??= {});
+    const had = details[key]?.split(key === "doc" ? "\n" : ", ") ?? [];
+    if (!had.includes(text)) details[key] = [...had, text].sort().join(key === "doc" ? "\n" : ", ");
   }
 
   const geometry: Record<string, Array<[number, number]>> = {};
@@ -417,15 +553,29 @@ const bool = (v: string | undefined): boolean | undefined => (v === "true" || v 
 function assembleTrackParams(tracks: Map<string, Track>, r: RawResults): void {
   const values = new Map<string, Map<string, Set<string>>>();
   const pantos = new Map<string, Record<string, string>>();
+  const distanceSigns = new Map<string, Record<string, string>>();
   for (const row of r.trackParams ?? []) {
     if (!row.track || !row.key || row.v === undefined || !tracks.has(row.track)) continue;
+    if (row.key.startsWith("linesideDistance.")) {
+      const p = distanceSigns.get(row.track) ?? {};
+      p[row.key.slice("linesideDistance.".length)] = cleanLabel(row.label) ?? (row.v.startsWith("http") ? row.v.split("/").pop()! : row.v);
+      distanceSigns.set(row.track, p);
+      continue;
+    }
     if (row.key.startsWith("raisedPantographs.")) {
       const p = pantos.get(row.track) ?? {};
       p[row.key.slice("raisedPantographs.".length)] = row.v;
       pantos.set(row.track, p);
       continue;
     }
-    const text = cleanLabel(row.label) ?? (row.v.startsWith("http") ? row.v.split("/").pop()! : row.v);
+    const yesNo = BOOLEAN_TEXT[row.key as TrackParamKey];
+    const flag = yesNo ? bool(row.v) : undefined;
+    const text = flag !== undefined ? yesNo![flag ? 0 : 1] : DOC_KEYS.has(row.key) ? documentText(row.v, row.docName) : cleanLabel(row.label) ?? (row.v.startsWith("http") ? row.v.split("/").pop()! : row.v);
+    if (flag === undefined && !DOC_KEYS.has(row.key) && !row.key.startsWith("linesideDistance.") && row.v.startsWith("http")) {
+      const t = tracks.get(row.track)!;
+      const list = ((t.paramConcepts ??= {})[row.key] ??= []);
+      if (!list.includes(row.v)) list.push(row.v);
+    }
     const perTrack = values.get(row.track) ?? new Map<string, Set<string>>();
     const set = perTrack.get(row.key) ?? new Set<string>();
     set.add(text);
@@ -437,9 +587,15 @@ function assembleTrackParams(tracks: Map<string, Track>, r: RawResults): void {
     const params: Record<string, string> = {};
     for (const key of TRACK_PARAM_KEYS) {
       const set = perTrack.get(key);
-      if (set) params[key] = [...set].sort().join(", ");
+      if (set) params[key] = [...set].sort().join(DOC_KEYS.has(key) ? "\n" : ", ");
     }
     if (Object.keys(params).length) t.params = params;
+  }
+  for (const [id, p] of distanceSigns) {
+    const text = linesideDistanceText(p.frequency, p.appearance, p.positioning);
+    if (!text) continue;
+    const t = tracks.get(id)!;
+    t.params = { ...(t.params ?? {}), linesideDistance: text };
   }
   for (const [id, p] of pantos) {
     const text = raisedPantographsText(p.number, p.distance, p.speed);
@@ -457,6 +613,44 @@ function assembleTrackParams(tracks: Map<string, Track>, r: RawResults): void {
     // a value wins over a statement about it
     const list = (t[field] ??= []);
     for (const k of keys) if (!t.params?.[k] && !list.includes(k)) list.push(k);
+  }
+  // platform edges, placed by their net reference, go to the running tracks on the same elements
+  const platforms = new Map<string, Platform>();
+  for (const row of r.trackPlatforms ?? []) {
+    const a = num(row.startOff), b = num(row.endOff);
+    if (!row.pe || !row.ne || a === undefined || b === undefined) continue;
+    let p = platforms.get(row.pe);
+    if (!p) {
+      const length = num(row.length), curved = bool(row.curved);
+      const height = cleanLabel(row.height) ?? row.heightV?.split("/").pop();
+      p = {
+        id: row.pe,
+        ...(cleanLabel(row.label) ? { label: cleanLabel(row.label)! } : {}),
+        ...(cleanLabel(row.ident) ? { ident: cleanLabel(row.ident)! } : {}),
+        ...(length !== undefined ? { length } : {}),
+        ...(height ? { height } : {}),
+        ...(curved !== undefined ? { curved } : {}),
+      };
+      platforms.set(row.pe, p);
+    }
+    const area = { ne: row.ne, start: Math.min(a, b), end: Math.max(a, b) };
+    if (!p.areas?.some((x) => x.ne === area.ne && x.start === area.start && x.end === area.end)) (p.areas ??= []).push(area);
+  }
+  if (platforms.size) {
+    const runningByNe = new Map<string, Track[]>();
+    for (const t of tracks.values()) {
+      if (t.kind !== "running") continue;
+      for (const ne of t.elements) runningByNe.set(ne, [...(runningByNe.get(ne) ?? []), t]);
+    }
+    for (const p of platforms.values()) {
+      for (const t of new Set((p.areas ?? []).flatMap((x) => runningByNe.get(x.ne) ?? []))) (t.platforms ??= []).push(p);
+    }
+  }
+  for (const row of r.trackServicing ?? []) {
+    const t = row.track && tracks.get(row.track);
+    const what = row.installation?.startsWith(ERA) ? SERVICING[row.installation.slice(ERA.length)] : undefined;
+    if (!t || !what || t.servicing?.includes(what)) continue;
+    (t.servicing ??= []).push(what);
   }
   for (const row of r.trackSeparations ?? []) {
     const t = row.track && tracks.get(row.track);

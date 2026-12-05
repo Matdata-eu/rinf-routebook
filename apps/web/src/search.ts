@@ -25,12 +25,16 @@ export interface Searchable {
   routable?: boolean;
   points?: unknown[];
   areas?: unknown[];
+  /** The name in every language it is published in; each one finds the OP. */
+  names?: Record<string, string>;
 }
 
 export interface SearchEntry<T extends Searchable = Searchable> {
   item: T;
   name: string;
   words: string[];
+  /** the OP's names in other languages, normalized */
+  others: Array<{ name: string; words: string[] }>;
   uopid: string;
   /** stations (opType 10) rank before other OP types */
   station: boolean;
@@ -44,10 +48,12 @@ export function isStation(type: string | undefined): boolean {
 export function buildSearchIndex<T extends Searchable>(items: T[]): SearchEntry<T>[] {
   return items.map((item) => {
     const name = normalizeName(item.name);
+    const others = [...new Set(Object.values(item.names ?? {}).map(normalizeName))].filter((n) => n && n !== name);
     return {
       item,
       name,
       words: name.split(" "),
+      others: others.map((n) => ({ name: n, words: n.split(" ") })),
       uopid: item.uopid.toLowerCase(),
       station: isStation(item.type),
       routable: item.routable ?? ((item.points?.length ?? 0) > 0 || (item.areas?.length ?? 0) > 0),
@@ -61,14 +67,12 @@ export function searchOps<T extends Searchable>(index: SearchEntry<T>[], query: 
   if (!q) return [];
   const code = query.trim().toLowerCase();
   const scored: Array<{ e: SearchEntry<T>; score: number }> = [];
+  const nameScore = (n: { name: string; words: string[] }): number | undefined =>
+    n.name === q ? 0 : n.name.startsWith(q) ? 2 : n.words.some((w) => w.startsWith(q)) ? 3 : n.name.includes(q) ? 4 : undefined;
   for (const e of index) {
-    let score: number;
-    if (e.name === q) score = 0;
-    else if (e.uopid === code) score = 1;
-    else if (e.name.startsWith(q)) score = 2;
-    else if (e.words.some((w) => w.startsWith(q))) score = 3;
-    else if (e.name.includes(q) || e.uopid.startsWith(code)) score = 4;
-    else continue;
+    const byName = [e, ...e.others].map(nameScore).filter((s): s is number => s !== undefined);
+    let score = Math.min(...byName, e.uopid === code ? 1 : e.uopid.startsWith(code) ? 4 : Infinity);
+    if (score === Infinity) continue;
     if (!e.routable) score += 10;
     scored.push({ e, score });
   }
