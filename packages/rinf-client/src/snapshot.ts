@@ -129,11 +129,19 @@ export type RawResults = Record<
 
 /** The section parameters Routebook reads per track (track-params.rq), in display order. */
 export const TRACK_PARAM_KEYS = [
-  "contactLine", "energySupply", "maxTrainCurrent", "raisedPantographs", "pantographHead",
-  "protectionLegacy", "otherProtection", "etcsLevel", "etcsBaseline",
+  "contactLine", "energySupply", "maxTrainCurrent", "maxCurrentStandstill", "regenerativeBraking", "raisedPantographs", "pantographHead",
+  "protectionLegacy", "otherProtection", "etcsLevel", "etcsBaseline", "trainIntegrity", "bigMetalMass", "etcsDegraded",
+  "atoGrade", "atoVersion", "atoComm",
   "gsmR", "legacyRadio",
   "gauge", "gauging", "lineCategory",
+  "eddyCurrentBraking", "magneticBraking", "trackDirection", "operationalRegime", "operatingLanguage",
 ] as const;
+
+/** How a yes/no parameter reads (true, false). */
+const BOOLEAN_TEXT: Partial<Record<TrackParamKey, [string, string]>> = {
+  trainIntegrity: ["Required", "Not required"],
+  bigMetalMass: ["Present", "None"],
+};
 export type TrackParamKey = (typeof TRACK_PARAM_KEYS)[number];
 
 /**
@@ -147,6 +155,8 @@ const STATE_KEYS: Record<string, string[]> = {
   contactLineSystemType: ["contactLine"],
   energySupplySystem: ["energySupply"],
   maxTrainCurrent: ["maxTrainCurrent"],
+  maxCurrentStandstillPantograph: ["maxCurrentStandstill"],
+  conditionalRegenerativeBrake: ["regenerativeBraking"],
   trackRaisedPantographsDistanceAndSpeed: ["raisedPantographs"],
   tsiPantographHead: ["pantographHead"],
   protectionLegacySystem: ["protectionLegacy"],
@@ -154,6 +164,17 @@ const STATE_KEYS: Record<string, string[]> = {
   etcs: ["etcsLevel", "etcsBaseline"],
   etcsLevelType: ["etcsLevel"],
   etcsBaseline: ["etcsBaseline"],
+  trainIntegrityOnBoardRequired: ["trainIntegrity"],
+  bigMetalMass: ["bigMetalMass"],
+  etcsDegradedSituation: ["etcsDegraded"],
+  atoGradeAutomation: ["atoGrade"],
+  atoSystemVersion: ["atoVersion"],
+  atoCommunicationSystem: ["atoComm"],
+  eddyCurrentBraking: ["eddyCurrentBraking"],
+  magneticBraking: ["magneticBraking"],
+  trackDirection: ["trackDirection"],
+  operationalRegimeType: ["operationalRegime"],
+  operatingLanguage: ["operatingLanguage"],
   gsmRVersion: ["gsmR"],
   legacyRadioSystem: ["legacyRadio"],
   wheelSetGauge: ["gauge"],
@@ -164,7 +185,7 @@ const STATE_KEYS: Record<string, string[]> = {
   trackSystemSeparationInfo: ["systemSeparation"],
 };
 
-/** "1 pantograph, up to 40 km/h" / "2 pantographs at least 250 m apart, up to 200 km/h" (RINF 1.1.1.2.2.4). */
+/** "1 pantograph, up to 40 km/h" / "2 pantographs at least 250 m apart, up to 200 km/h" (RINF 1.1.1.2.3.3). */
 export function raisedPantographsText(number?: string, distance?: string, speed?: string): string | undefined {
   const n = num(number), d = num(distance), v = num(speed);
   if (n === undefined && v === undefined) return undefined;
@@ -178,9 +199,11 @@ export function raisedPantographsText(number?: string, distance?: string, speed?
  * net reference, WKT axis order, signs and exponents normalised. 3: section parameters per track
  * (energy, train protection, radio, gauge), their not-applicable / not-yet-available statements and
  * phase and system separations. 4: net relations navigable one way only (AB, BA), which were
- * dropped before.
+ * dropped before. 5: the TSI OPE D2 section parameters (regenerative braking, current at standstill,
+ * eddy current and magnetic brakes, ATO, big metal masses, train integrity, degraded ETCS level,
+ * running direction) and the section of line's operational regime and operating language.
  */
-export const FETCH_VERSION = 4;
+export const FETCH_VERSION = 5;
 
 /** A relation's era:navigability (…/Both, …/AB, …/BA, …/None): navigable, and in which direction only. */
 export function navigability(nav: string | undefined): Pick<NetRelation, "navigable" | "direction"> {
@@ -425,7 +448,9 @@ function assembleTrackParams(tracks: Map<string, Track>, r: RawResults): void {
       pantos.set(row.track, p);
       continue;
     }
-    const text = cleanLabel(row.label) ?? (row.v.startsWith("http") ? row.v.split("/").pop()! : row.v);
+    const yesNo = BOOLEAN_TEXT[row.key as TrackParamKey];
+    const flag = yesNo ? bool(row.v) : undefined;
+    const text = flag !== undefined ? yesNo![flag ? 0 : 1] : cleanLabel(row.label) ?? (row.v.startsWith("http") ? row.v.split("/").pop()! : row.v);
     const perTrack = values.get(row.track) ?? new Map<string, Set<string>>();
     const set = perTrack.get(row.key) ?? new Set<string>();
     set.add(text);

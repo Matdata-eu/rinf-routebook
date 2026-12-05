@@ -18,6 +18,10 @@ describe("section parameters", () => {
     { track: "t1", key: "raisedPantographs.speed", v: "200" },
     { track: "t2", key: "gauge", v: `${ERA}concepts/nominal-track-gauges/30` },
     { track: "nope", key: "gauge", v: "1435" },
+    { track: "t2", key: "bigMetalMass", v: "true" },
+    { track: "t2", key: "trainIntegrity", v: "false" },
+    { track: "t2", key: "atoGrade", v: `${ERA}concepts/ato-grades-automation/GoA2`, label: "GoA2" },
+    { track: "t2", key: "operationalRegime", v: `${ERA}concepts/operational-regimes/1`, label: "Double track" },
   ];
   r.trackStates = [
     { track: "t1", state: `${ERA}notApplicable`, prop: `${ERA}etcs` },
@@ -25,6 +29,8 @@ describe("section parameters", () => {
     // a statement next to a value: the value wins
     { track: "t1", state: `${ERA}notYetAvailable`, prop: `${ERA}energySupplySystem` },
     { track: "t2", state: `${ERA}notYetAvailable`, prop: `${ERA}somethingElse` },
+    { track: "t1", state: `${ERA}notApplicable`, prop: `${ERA}atoGradeAutomation` },
+    { track: "t1", state: `${ERA}notYetAvailable`, prop: `${ERA}operatingLanguage` },
   ];
   r.trackSeparations = [
     { track: "t1", sep: "p1", kind: "phase", km: "8.8467E1", length: "54", pantographLowered: "false", switchOffBreaker: "true" },
@@ -41,12 +47,12 @@ describe("section parameters", () => {
       protectionLegacy: "LZB, PZB",
     });
     // no label: the code at the end of the concept IRI
-    expect(t2!.params).toEqual({ gauge: "30" });
+    expect(t2!.params).toEqual({ gauge: "30", bigMetalMass: "Present", trainIntegrity: "Not required", atoGrade: "GoA2", operationalRegime: "Double track" });
   });
 
   it("maps not applicable / not yet available statements to the parameters they cover", () => {
-    expect(t1!.notApplicable).toEqual(["etcsLevel", "etcsBaseline"]);
-    expect(t1!.notYetAvailable ?? []).toEqual([]);
+    expect(t1!.notApplicable).toEqual(["etcsLevel", "etcsBaseline", "atoGrade"]);
+    expect(t1!.notYetAvailable).toEqual(["operatingLanguage"]);
     expect(t2!.notYetAvailable).toEqual(["contactLine", "energySupply", "maxTrainCurrent"]);
   });
 
