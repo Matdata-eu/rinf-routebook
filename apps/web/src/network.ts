@@ -4,6 +4,7 @@
  * sync), so that search and the map cover all of RINF before any bundle is loaded.
  */
 import type { Snapshot } from "@routebook/rinf-client";
+import { pickLang } from "@routebook/rinf-client/compact";
 import { datasetIndex, opKey, parseBordersIndex, parseOpsIndex, parseSolsIndex, type IndexDataset, type IndexOp, type IndexSolRow, type NetworkBordersIndex } from "@routebook/rinf-client/network-index";
 import type { DatasetInfo } from "./datasets.js";
 
@@ -20,12 +21,20 @@ export interface Network {
   fromBundle?: string;
 }
 
+/** Show each OP under its name in the user's language (all its names stay searchable). */
+export function localizeOps(ops: IndexOp[], lang: string): IndexOp[] {
+  return ops.map((op) => {
+    const picked = pickLang(op.names, lang);
+    return picked && picked.value !== op.name ? { ...op, name: picked.value } : op;
+  });
+}
+
 function build(datasets: Record<string, IndexDataset>, ops: IndexOp[], sols: IndexSolRow[], borders = parseBordersIndex(undefined), fromBundle?: string): Network {
   return { datasets, ops, sols, byKey: new Map(ops.map((op) => [opKey(op), op])), borders, ...(fromBundle ? { fromBundle } : {}) };
 }
 
 /** Load the network index; undefined when the data folder has none. */
-export async function loadNetwork(base: string, fetchImpl: typeof fetch = fetch): Promise<Network | undefined> {
+export async function loadNetwork(base: string, fetchImpl: typeof fetch = fetch, lang = "en"): Promise<Network | undefined> {
   try {
     const get = (name: string) => fetchImpl(`${base}index/${name}.json`, { cache: "no-cache" }).catch(() => undefined);
     const [opsRes, solsRes, bordersRes] = await Promise.all([get("ops"), get("sols"), get("borders")]);
@@ -33,7 +42,7 @@ export async function loadNetwork(base: string, fetchImpl: typeof fetch = fetch)
     const { datasets, ops } = parseOpsIndex(await opsRes.json());
     const sols = solsRes?.ok ? parseSolsIndex(await solsRes.json()) : [];
     const borders = parseBordersIndex(bordersRes?.ok ? await bordersRes.json().catch(() => undefined) : undefined);
-    return build(datasets, ops, sols, borders);
+    return build(datasets, localizeOps(ops, lang), sols, borders);
   } catch {
     return undefined;
   }

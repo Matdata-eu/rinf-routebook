@@ -1387,7 +1387,7 @@ const stylePromise = new Promise<void>((resolve) => {
 
 /** The network index, or, for a data folder without one, the one bundle it holds (the old single-dataset mode). */
 async function loadIndexOrBundle(): Promise<Network> {
-  const indexed = await loadNetwork(DATA);
+  const indexed = await loadNetwork(DATA, fetch, lang());
   if (indexed && indexed.ops.length) return indexed;
   // another environment has no bundle of its own to fall back on until its first sync is done
   if (ENV !== ENVS[0] && !DATASETS.length) throw new Error(t("app.noEnvData", { env: ENV.label, prod: ENVS[0]!.label }));

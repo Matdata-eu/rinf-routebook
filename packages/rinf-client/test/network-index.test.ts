@@ -160,4 +160,15 @@ describe("network index", () => {
     expect(transitDatasets(links, { dataset: "nor", lon: 10.75, lat: 59.9 }, { dataset: "bel", lon: 4.3, lat: 50.8 })).toBeUndefined();
     expect(transitDatasets([], { dataset: "nor" }, { dataset: "swe" })).toBeUndefined();
   });
+
+  it("keeps the names of an OP published in more than one language", () => {
+    const base = { id: "x", uopid: "BEBRM", name: "Brussel-Zuid", type: "http://data.europa.eu/949/concepts/op-types/10", lon: 4, lat: 50, points: [{ ne: "ne", offset: 0 }], areas: [] } as OperationalPoint;
+    const row = opRow("bel", { ...base, names: { nl: "Brussel-Zuid", fr: "Bruxelles-Midi" } });
+    expect(row[7]).toEqual({ nl: "Brussel-Zuid", fr: "Bruxelles-Midi" });
+    expect(opRow("bel", { ...base, names: { nl: "Brussel-Zuid", "": "Brussel-Zuid" } })).toHaveLength(7);
+    expect(opRow("bel", base)).toHaveLength(7);
+    const { ops } = parseOpsIndex({ version: 1, datasets: {}, ops: [row, opRow("bel", base)] });
+    expect(ops[0]!.names).toEqual({ nl: "Brussel-Zuid", fr: "Bruxelles-Midi" });
+    expect(ops[1]).not.toHaveProperty("names");
+  });
 });
