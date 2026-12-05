@@ -87,3 +87,22 @@ describe("network index in the browser", () => {
     expect(net.ops[0]).toMatchObject({ dataset: "nor", uopid: "NOOSL", routable: true });
   });
 });
+
+describe("OP names in several languages", () => {
+  const multi = (dataset: string, uopid: string, names: Record<string, string>, name = Object.values(names)[0]!) => [dataset, uopid, name, "10", 4, 50, 1, names];
+
+  it("shows the name in the user's language and finds the OP under each of its names", async () => {
+    const body = { version: 1, datasets: { bel: { name: "Belgium" } }, ops: [multi("bel", "BEBRM", { nl: "Brussel-Zuid", fr: "Bruxelles-Midi" }), ["bel", "BEGNT", "Gent-Sint-Pieters", "10", 3.7, 51, 1]] };
+    const fetchImpl = (async (url: string) => (url.endsWith("ops.json") ? new Response(JSON.stringify(body)) : new Response("", { status: 404 }))) as typeof fetch;
+    const fr = (await loadNetwork("/data/", fetchImpl, "fr"))!;
+    expect(fr.ops.map((o) => o.name)).toEqual(["Bruxelles-Midi", "Gent-Sint-Pieters"]);
+    const nl = (await loadNetwork("/data/", fetchImpl, "nl"))!;
+    expect(nl.ops[0]!.name).toBe("Brussel-Zuid");
+    // a German user gets English, else an untagged name, else the first tag alphabetically (fr)
+    expect((await loadNetwork("/data/", fetchImpl, "de"))!.ops[0]!.name).toBe("Bruxelles-Midi");
+    const index = buildSearchIndex(fr.ops);
+    expect(searchOps(index, "brussel").map((o) => o.uopid)).toEqual(["BEBRM"]);
+    expect(searchOps(index, "midi").map((o) => o.uopid)).toEqual(["BEBRM"]);
+    expect(searchOps(index, "Brussel-Zuid").map((o) => o.name)).toEqual(["Bruxelles-Midi"]);
+  });
+});

@@ -22,10 +22,12 @@ export interface IndexOp {
   lat?: number;
   /** Has a position on the micro topology, so it can be the end of a route. */
   routable: boolean;
+  /** The name in each language the infrastructure manager publishes it in, when there is more than one. */
+  names?: Record<string, string>;
 }
 
-/** `[dataset, uopid, name, type, lon, lat, routable]`; lon/lat are null when unknown. */
-export type IndexOpRow = [string, string, string, string, number | null, number | null, 0 | 1];
+/** `[dataset, uopid, name, type, lon, lat, routable, names?]`; lon/lat are null when unknown; names by language tag, only for OPs named in more than one language. */
+export type IndexOpRow = [string, string, string, string, number | null, number | null, 0 | 1] | [string, string, string, string, number | null, number | null, 0 | 1, Record<string, string>];
 /** `[dataset, label, [[lon, lat], ...]]`, simplified to about 50 m. */
 export type IndexSolRow = [string, string, Array<[number, number]>];
 
@@ -124,7 +126,9 @@ export function opTypeCode(type: string | undefined): string {
 }
 
 export function opRow(dataset: string, op: OperationalPoint): IndexOpRow {
-  return [dataset, op.uopid, op.name, opTypeCode(op.type), op.lon ?? null, op.lat ?? null, op.points.length || op.areas.length ? 1 : 0];
+  const row: IndexOpRow = [dataset, op.uopid, op.name, opTypeCode(op.type), op.lon ?? null, op.lat ?? null, op.points.length || op.areas.length ? 1 : 0];
+  const names = op.names && new Set(Object.values(op.names)).size > 1 ? op.names : undefined;
+  return names ? [...row, names] as IndexOpRow : row;
 }
 
 /** The WKT LINESTRING of a section of line as coordinates, simplified (tolerance in degrees, default about 50 m). */
@@ -365,6 +369,7 @@ export function parseOpsIndex(json: unknown): { datasets: Record<string, IndexDa
       type: typeof r[3] === "string" ? r[3] : "",
       ...(typeof r[4] === "number" && typeof r[5] === "number" ? { lon: r[4], lat: r[5] } : {}),
       routable: r[6] === 1,
+      ...(r[7] && typeof r[7] === "object" && !Array.isArray(r[7]) ? { names: r[7] as Record<string, string> } : {}),
     });
   }
   return { datasets, ops };
