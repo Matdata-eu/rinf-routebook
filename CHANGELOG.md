@@ -8,7 +8,7 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 - **Routes through given points** (`?via=` with operational point codes, in order): a route opened from RINF Routing follows that plan's path instead of the routebook's own shortest one. Each leg leaves in the direction the one before it arrived; where the micro topology does not join two of the points, or a point is not in the data, the routebook says so rather than taking another path. Part of #55.
 - **The app in German, French and Dutch** (machine-translated, marked for review): every text of the app now comes from a message catalogue (`apps/web/src/i18n/en.ts`), with plural forms per language, numbers and dates in the chosen language, and the help with its inline markup. Translations are `apps/web/src/i18n/locales/<code>.json`, loaded only for the chosen language; the language picker says when one is machine-translated. The search finds an operational point under each of its names. `CONTRIBUTING.md` explains how to add or review a language. Part of #19.
-- **Spanish, Italian and Portuguese** (machine-translated, marked for review). In a machine-translated language the disclaimer now says so, and that the English text applies where the two differ. Part of #19.
+- **Spanish, Italian and Portuguese** (machine-translated, marked for review). Part of #19.
 - **Polish, Czech, Slovak and Slovenian** (machine-translated, marked for review), with their plural forms. Part of #19.
 - **Danish, Swedish, Finnish, Estonian, Latvian, Lithuanian and Hungarian** (machine-translated, marked for review), with their plural forms. Part of #19.
 - **Bulgarian, Greek, Croatian, Romanian, Maltese and Irish** (machine-translated, marked for review), with their plural forms: the app now has a translation for all 24 official EU languages, and a test keeps it that way. Closes #19.
@@ -73,6 +73,7 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ### Changed
 
+- **The disclaimer stays in English in every language.** Its banner, notice and print stamp are legal text, so the app shows the English wording until someone has checked a translation; in other languages the notice says so in the user's language. Buttons stay translated.
 - **Privacy statement:** `text` is now always plain text (escaped). HTML that was given as `text` must move to `html` or an `.html` file.
 - The sync no longer writes full snapshots (`<data>/snapshots/`, as large again as the bundles) unless `--keep-snapshots` or `ROUTEBOOK_KEEP_SNAPSHOTS` asks for them; only the CLI's `route`, `stats` and `bundle` read them. Existing snapshot folders are left alone and can be deleted.
 - The sync and `fetch-all` rebuild the network index once at the end of a pass (and every 10 minutes during a long one) instead of after every dataset.

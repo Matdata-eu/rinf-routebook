@@ -5,6 +5,7 @@ import { en } from "../src/i18n/en.js";
 import { richTokens, type LocaleFile } from "../src/i18n/index.js";
 import { LANGUAGES } from "../src/i18n/languages.js";
 import { packageTexts } from "../src/i18n/sources.js";
+import { LEGAL_KEYS } from "../src/disclaimer.js";
 
 const DIR = fileURLToPath(new URL("../src/i18n/locales/", import.meta.url));
 const files = readdirSync(DIR).filter((f) => f.endsWith(".json"));
@@ -39,6 +40,10 @@ describe.each(files)("translation %s", (file) => {
     expect(entries.filter(([k]) => englishOf(k, code) === undefined).map(([k]) => k)).toEqual([]);
   });
 
+  it("leaves the disclaimer's legal texts in English (no translation until someone checks one)", () => {
+    expect(entries.map(([k]) => k).filter((k) => (LEGAL_KEYS as readonly string[]).includes(k))).toEqual([]);
+  });
+
   it("keeps every {placeholder} and inline tag of the English", () => {
     const wrong = entries.filter(([k, v]) => {
       const english = englishOf(k, code);
@@ -54,7 +59,7 @@ describe.each(files)("translation %s", (file) => {
   // I18N_REPORT=<code> pnpm vitest run apps/web/test/locales.test.ts lists what the file still lacks
   if (process.env.I18N_REPORT === code) {
     it("reports the missing texts", () => {
-      const missing = Object.keys(ENGLISH).filter((k) => !(k in locale.messages) && !(k.endsWith(".one") && `${k.slice(0, -4)}.other` in locale.messages));
+      const missing = Object.keys(ENGLISH).filter((k) => !(LEGAL_KEYS as readonly string[]).includes(k) && !(k in locale.messages) && !(k.endsWith(".one") && `${k.slice(0, -4)}.other` in locale.messages));
       console.log(JSON.stringify(Object.fromEntries(missing.map((k) => [k, ENGLISH[k]])), null, 2));
     });
   }

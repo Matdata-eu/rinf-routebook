@@ -56,7 +56,8 @@ export const en = {
   "env.prod": "RINF as ERA publishes it (production)",
   "env.uat": "ERA's acceptance environment (UAT): test uploads and the next ontology version, not the published register",
 
-  // disclaimer (the default wording; a deployment's own wording is shown as configured)
+  // disclaimer (the default wording; a deployment's own wording is shown as configured). The legal texts
+  // (LEGAL_KEYS in disclaimer.ts) are shown in English in every language and have no translations.
   "disclaimer.banner": "Demo environment: not for operational use. RINF data is shown as published by ERA, without warranty.",
   "disclaimer.title": "This is a demonstration",
   "disclaimer.demo": "Routebook is a demo. It is not meant for a production or operational environment: do not drive, plan or dispatch trains with it. Official routebooks come from the infrastructure manager.",
@@ -65,7 +66,7 @@ export const en = {
   "disclaimer.liability": "{publisher} does not manage this data and is not responsible for it. The app, the routes and the routebooks it derives are provided as they are, without any warranty, and {publisher} accepts no liability for decisions taken on the basis of what is shown.",
   "disclaimer.print": "DEMO: NOT FOR OPERATIONAL USE",
   "disclaimer.read": "Read the disclaimer",
-  "disclaimer.englishApplies": "Where this translation and the English text differ, the English text applies.",
+  "disclaimer.inEnglish": "This notice stays in English in every language: it is legal text, and no translation of it has been checked yet.",
   "disclaimer.accept": "I understand, this is a demo",
   "common.close": "Close",
 
