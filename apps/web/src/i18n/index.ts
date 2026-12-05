@@ -49,6 +49,37 @@ export function fmtNumber(n: number, digits = 0): string {
   return n.toLocaleString(current, { minimumFractionDigits: digits, maximumFractionDigits: digits });
 }
 
+export type RichToken = { text: string } | { tag: "b" | "code"; text: string } | { slot: string };
+
+/** Split a message with inline markup into tokens: <b>…</b>, <code>…</code>, {name} and plain text. */
+export function richTokens(text: string): RichToken[] {
+  const out: RichToken[] = [];
+  let last = 0;
+  for (const m of text.matchAll(/<(b|code)>(.*?)<\/\1>|\{(\w+)\}/g)) {
+    if (m.index! > last) out.push({ text: text.slice(last, m.index) });
+    out.push(m[1] ? { tag: m[1] as "b" | "code", text: m[2]! } : { slot: m[3]! });
+    last = m.index! + m[0].length;
+  }
+  if (last < text.length) out.push({ text: text.slice(last) });
+  return out;
+}
+
+/**
+ * A message with inline markup, as DOM parts: <b>…</b> and <code>…</code> become strong and code
+ * elements, {name} the given node or text. Never parsed as HTML, so a translation cannot inject any.
+ */
+export function rich(key: MessageKey, parts: Record<string, Node | string> = {}): Array<Node | string> {
+  return richTokens(catalogue[key] ?? en[key]).map((tok) => {
+    if ("slot" in tok) return parts[tok.slot] ?? `{${tok.slot}}`;
+    if ("tag" in tok) {
+      const node = document.createElement(tok.tag === "b" ? "strong" : "code");
+      node.textContent = tok.text;
+      return node;
+    }
+    return tok.text;
+  });
+}
+
 const STATIC_ATTRIBUTES = ["title", "aria-label", "placeholder"] as const;
 
 /**
