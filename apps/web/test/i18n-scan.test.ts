@@ -9,16 +9,11 @@ const SRC = fileURLToPath(new URL("../src", import.meta.url));
  * This list may only shrink: take a file off once its texts go through t() or tx().
  */
 const NOT_YET = new Set([
-  "basemaps.ts",
   "datasets-dialog.ts",
   "datasets.ts",
-  "disclaimer.ts",
   "drive-view.ts",
-  "engine.ts",
-  "environment.ts",
   "help.ts",
   "line-strip.ts",
-  "main.ts",
   "schematic.ts",
 ]);
 

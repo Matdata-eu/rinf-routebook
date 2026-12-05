@@ -33,9 +33,12 @@ import { renderBrand } from "./brand.js";
 import { loadPlugins, showOverlays } from "./plugins.js";
 import { extendRoutebook, overlayLayers } from "@routebook/core-extensions";
 import { openHelp } from "./help.js";
-import { installLanguagePicker, lang } from "./i18n/index.js";
+import { applyStaticTexts, installLanguagePicker, lang, t, tn } from "./i18n/index.js";
 import { dataBase, describeEnvironment, environmentsOf, pickEnvironment } from "./environment.js";
 import { currentTheme, followSystemTheme, mapColors, onThemeChange, setTheme, themedRasterPaint } from "./theme.js";
+
+// the page's own texts in the user's language, before anything else fills or changes them
+applyStaticTexts();
 
 // MapLibre 6 loads its worker from a file next to its module: point it at the copy Vite emits
 maplibregl.setWorkerUrl(maplibreWorkerUrl);
@@ -82,8 +85,8 @@ function addDismiss(): void {
   btn.type = "button";
   btn.className = "status-dismiss";
   btn.textContent = "×";
-  btn.title = "Dismiss";
-  btn.setAttribute("aria-label", "Dismiss the message");
+  btn.title = t("msg.dismiss");
+  btn.setAttribute("aria-label", t("msg.dismissAria"));
   btn.addEventListener("click", () => {
     status.textContent = "";
     status.classList.remove("error");
@@ -231,8 +234,8 @@ function layersControl(): maplibregl.IControl {
   const btn = document.createElement("button");
   btn.type = "button";
   btn.id = "layers-btn";
-  btn.title = "Map layers";
-  btn.setAttribute("aria-label", "Map layers");
+  btn.title = t("layers.title");
+  btn.setAttribute("aria-label", t("layers.title"));
   btn.setAttribute("aria-haspopup", "true");
   btn.setAttribute("aria-expanded", "false");
   btn.setAttribute("aria-controls", "layers-menu");
@@ -242,7 +245,7 @@ function layersControl(): maplibregl.IControl {
   menu.id = "layers-menu";
   menu.className = "layers-menu";
   menu.setAttribute("role", "group");
-  menu.setAttribute("aria-label", "Map layers");
+  menu.setAttribute("aria-label", t("layers.title"));
   menu.hidden = true;
   const title = (text: string) => Object.assign(document.createElement("h2"), { className: "layers-title", textContent: text });
   if (BASEMAPS.length > 1) {
@@ -250,7 +253,7 @@ function layersControl(): maplibregl.IControl {
     for (const b of BASEMAPS) menu.append(layerOption("radio", b.id, b.label, undefined, b.id === basemap.id, (on) => on && setBasemap(b)));
   }
   if (OVERLAYS.length) {
-    menu.append(title(BASEMAPS.length > 1 ? "Overlays" : "Map layers"));
+    menu.append(title(BASEMAPS.length > 1 ? t("layers.overlays") : t("layers.title")));
     for (const o of OVERLAYS) menu.append(layerOption("checkbox", o.id, o.label, o.description, shownOverlays.has(o.id), (on) => setOverlay(o.id, on)));
   }
   box.append(group, menu);
@@ -434,11 +437,11 @@ function opHoverContent(op: IndexOp): HTMLElement {
   const hint = document.createElement("small");
   if (!op.routable) {
     hint.className = "warn";
-    hint.textContent = "No position on the track network in RINF: a route cannot start or end here.";
+    hint.textContent = t("hint.notRoutable");
   } else if (selection.from?.dataset === op.dataset && selection.from.uopid === op.uopid && !selection.to) {
-    hint.textContent = "Origin. Click the destination next.";
+    hint.textContent = t("hint.origin");
   } else {
-    hint.textContent = nextRole() === "to" ? "Click: route to here" : selection.from ? "Click: new route from here" : "Click: route from here";
+    hint.textContent = t(nextRole() === "to" ? "hint.routeTo" : selection.from ? "hint.newRouteFrom" : "hint.routeFrom");
   }
   box.append(name, code, hint);
   return box;
@@ -450,7 +453,7 @@ function opHoverContent(op: IndexOp): HTMLElement {
  */
 function pickOnMap(op: IndexOp): void {
   if (!op.routable) {
-    setState(result ? "routed" : "ready", `${op.name} has no position on the track network in RINF, so a route cannot start or end there.`);
+    setState(result ? "routed" : "ready", t("status.notRoutable", { name: op.name }));
     status.classList.add("error");
     addDismiss();
     return;
@@ -475,7 +478,7 @@ function imNamesOf(net: Network): string | undefined {
   const ids = FILTER ? [FILTER] : Object.keys(net.datasets);
   const names = [...new Set(ids.map((id) => net.datasets[id]?.imName ?? CATALOGUE.datasets.find((d) => d.id === id)?.imName).filter((n): n is string => !!n))];
   if (!names.length) return undefined;
-  return names.length <= 3 ? names.join(", ") : `${names.length} infrastructure managers`;
+  return names.length <= 3 ? names.join(", ") : t("ims.many", { count: names.length });
 }
 
 // ---------------------------------------------------------------- state
@@ -538,7 +541,7 @@ const hiddenKinds = new Set<string>(
 function setEndpoint(role: "from" | "to", op: IndexOp | undefined): void {
   if (op && !op.routable) {
     (role === "from" ? fromInput : toInput).value = selection[role]?.name ?? "";
-    setState(document.body.dataset.state === "routed" ? "routed" : "ready", `${op.name} has no position on the track network in RINF, so a route cannot start or end there.`);
+    setState(document.body.dataset.state === "routed" ? "routed" : "ready", t("status.notRoutable", { name: op.name }));
     status.classList.add("error");
     addDismiss();
     return;
@@ -638,7 +641,7 @@ function update(): void {
     strip.set(undefined);
     if (view === "drive") drive.start(undefined);
     updateProvenance();
-    setState("ready", selection.from && !selection.to ? "Click the destination on the map, or type it." : selection.to ? "Pick the origin." : "");
+    setState("ready", selection.from && !selection.to ? t("status.pickDestination") : selection.to ? t("status.pickOrigin") : "");
     return;
   }
   setState("routing", "Routing…");
@@ -674,7 +677,7 @@ function loadEngine(id: string): Promise<{ engine: RouteEngine; bundle: Bundle }
 function fullOp(bundle: Bundle, op: IndexOp): OperationalPoint {
   const hits = bundle.snapshot.ops.filter((o) => o.uopid === op.uopid);
   const found = hits.find((o) => o.points.length || o.areas.length) ?? hits[0];
-  if (!found) throw new Error(`${op.name} (${op.uopid}) is not in the ${datasetName(op.dataset)} data any more; the index is being updated`);
+  if (!found) throw new Error(t("err.notInData", { name: op.name, code: op.uopid, dataset: datasetName(op.dataset) }));
   return found;
 }
 
@@ -686,12 +689,12 @@ function fullOp(bundle: Bundle, op: IndexOp): OperationalPoint {
 async function engineFor(from: IndexOp, to: IndexOp, token: number): Promise<{ engine: RouteEngine; datasets: string[]; ops: [OperationalPoint, OperationalPoint] } | undefined> {
   const chain = transitDatasets(network!.borders.links, from, to);
   if (!chain) {
-    const hint = network!.borders.links.length ? "no chain of border links joins the two networks" : "this deployment has no border links yet (run routebook link)";
-    throw new Error(`${from.name} is in ${datasetName(from.dataset)} and ${to.name} in ${datasetName(to.dataset)}: ${hint}.`);
+    const hint = network!.borders.links.length ? t("err.noChain") : t("err.noBorderLinks");
+    throw new Error(t("err.notJoined", { from: from.name, fromDataset: datasetName(from.dataset), to: to.name, toDataset: datasetName(to.dataset), reason: hint }));
   }
-  if (chain.length > MAX_TRANSIT) throw new Error(`A route from ${from.name} to ${to.name} would run through ${chain.length} networks (${chain.map(datasetName).join(", ")}); up to ${MAX_TRANSIT} are supported.`);
+  if (chain.length > MAX_TRANSIT) throw new Error(t("err.tooManyNetworks", { from: from.name, to: to.name, count: chain.length, list: chain.map(datasetName).join(", "), max: MAX_TRANSIT }));
   const missing = chain.filter((id) => !engines.has(id));
-  if (missing.length) setState("routing", `Loading ${missing.map(datasetName).join(", ")}…`);
+  if (missing.length) setState("routing", t("status.loadingNetworks", { list: missing.map(datasetName).join(", ") }));
   const parts = await Promise.all(chain.map(async (id) => ({ id, ...(await loadEngine(id)) })));
   if (token !== computeToken) return undefined;
   const ops: [OperationalPoint, OperationalPoint] = [fullOp(parts[0]!.bundle, from), fullOp(parts.at(-1)!.bundle, to)];
@@ -699,7 +702,7 @@ async function engineFor(from: IndexOp, to: IndexOp, token: number): Promise<{ e
   const key = chain.join("+");
   let joined = merged?.key === key ? merged : undefined;
   if (!joined) {
-    setState("routing", `Joining ${chain.map(datasetName).join(", ")}…`);
+    setState("routing", t("status.joining", { list: chain.map(datasetName).join(", ") }));
     await new Promise((r) => setTimeout(r, 0)); // let the status paint
     if (token !== computeToken) return undefined;
     const { bundle, networks } = mergeBundles(parts.map((p) => ({ id: p.id, bundle: p.bundle, label: datasetName(p.id) })), network!.borders.links);
@@ -762,7 +765,7 @@ async function extendWithPlugins(routed: Routed, snapshot: RouteEngine["snapshot
     return undefined;
   } catch (e) {
     console.warn("RouteBook plugin failed", e);
-    return `Plugin items left out: ${e instanceof Error ? e.message : String(e)}`;
+    return t("plugins.leftOut", { error: e instanceof Error ? e.message : String(e) });
   }
 }
 
@@ -838,7 +841,7 @@ function drawSchematic(): void {
   if (!result) {
     const d = document.createElement("p");
     d.className = "sch-empty";
-    d.textContent = "Choose a route to see its schematic track layout: the route as a straight line, with every track around it in its own lane.";
+    d.textContent = t("sch.empty");
     schematicScroll.replaceChildren(d);
     return;
   }
@@ -862,12 +865,12 @@ function drawSchematic(): void {
     const { heuristic, solved } = result.engine.schematics(result, solver, (partial, done, total) => {
       if (schematic !== entry) return;
       entry.latest = partial;
-      show("refining", `Refining the layout… ${done} of ${total} station areas`);
+      show("refining", t("sch.refiningCount", { done, total }));
       timer ||= window.setTimeout(redraw, 500);
     });
     entry.layout = heuristic;
     schematic = entry;
-    show("heuristic", "Refining the layout…", "The quick layout is shown first; each station area is replaced by the solver's layout when it is ready.");
+    show("heuristic", t("sch.refining"), t("sch.refiningTip"));
     void solved.then((layout) => {
       if (schematic !== entry) return;
       window.clearTimeout(timer);
@@ -879,10 +882,10 @@ function drawSchematic(): void {
       if (kept.length)
         show(
           "partial",
-          `${kept.length} of ${windows.length} station areas keep the quick layout`,
-          `The solver gave no layout for the station areas at ${kept.map(km).join(", ")}; they are drawn with the quick layout, which lets more tracks cross.`,
+          t("sch.keptQuick", { kept: kept.length, total: windows.length }),
+          t("sch.noSolverLayout", { list: kept.map(km).join(", ") }),
         );
-      else show("solved", "", limited ? `${limited} station area(s) show the best layout found within the time limit.` : "");
+      else show("solved", "", limited ? tn("sch.timeLimit", limited) : "");
       redraw();
     });
   }
@@ -993,7 +996,7 @@ function intro(): HTMLElement {
   if (shown && ready && ready.level === "unusable") {
     const p = document.createElement("p");
     p.className = "intro-warn";
-    p.textContent = `⚠ No route is possible in ${shown.name}: ${ready.detail ?? ready.label}`;
+    p.textContent = t("status.noRouteIn", { name: shown.name, detail: ready.detail ?? ready.label });
     d.append(p);
   }
   // the examples of the chosen dataset, or of every dataset on offer that has some
@@ -1002,7 +1005,7 @@ function intro(): HTMLElement {
   if (examples.length) {
     const p = document.createElement("p");
     p.className = "muted";
-    p.append("Examples: ");
+    p.append(t("search.examples"));
     examples.forEach((e, i) => {
       if (i) p.append(" · ");
       const a = document.createElement("a");
@@ -1053,8 +1056,8 @@ function attachAutocomplete(input: HTMLInputElement, role: "from" | "to"): void 
         const n = document.createElement("span");
         n.textContent = op.name;
         const c = document.createElement("small");
-        c.textContent = `${FILTER ? op.uopid : `${op.uopid} · ${datasetName(op.dataset)}`}${op.routable ? "" : " · not on the track network"}`;
-        if (!op.routable) li.title = "No position on the track network in RINF: a route cannot start or end here";
+        c.textContent = `${FILTER ? op.uopid : `${op.uopid} · ${datasetName(op.dataset)}`}${op.routable ? "" : ` · ${t("search.notOnNetwork")}`}`;
+        if (!op.routable) li.title = t("search.notRoutable");
         li.append(n, c);
         li.addEventListener("mousedown", (e) => {
           e.preventDefault();
@@ -1179,7 +1182,7 @@ const themeBtn = $("theme");
 function syncThemeButton(): void {
   const dark = currentTheme() === "dark";
   themeBtn.setAttribute("aria-pressed", String(dark));
-  themeBtn.title = dark ? "Switch to the light theme" : "Switch to the dark theme";
+  themeBtn.title = dark ? t("theme.toLight") : t("theme.toDark");
 }
 themeBtn.addEventListener("click", () => setTheme(currentTheme() === "dark" ? "light" : "dark"));
 $("help-btn").addEventListener("click", () => openHelp({ onDatasets: () => $("datasets-btn").click() }));
@@ -1196,7 +1199,7 @@ if (CONFIG.privacy?.url) {
   const box = $("privacy");
   const link = box.querySelector("a")!;
   link.href = CONFIG.privacy.url;
-  link.textContent = CONFIG.privacy.label || "Privacy";
+  link.textContent = CONFIG.privacy.label || t("app.privacy");
   box.hidden = false;
 }
 
@@ -1210,7 +1213,7 @@ function buildDatasetPicker(): void {
   select.replaceChildren();
   const all = document.createElement("option");
   all.value = "all";
-  all.textContent = "All networks";
+  all.textContent = t("networks.all");
   all.selected = FILTER === undefined;
   select.append(all);
   for (const d of DATASETS) {
@@ -1287,15 +1290,15 @@ function buildDatasetsButton(): void {
     btn.append(Object.assign(document.createElement("b"), { textContent: current.name }));
     btn.append(` RINF ${current.publishedAt ? fmtDate(current.publishedAt) : current.fetchedAt ? `fetched ${fmtDate(current.fetchedAt)}` : ""}`.trimEnd());
   } else {
-    btn.append(Object.assign(document.createElement("b"), { textContent: "All networks" }));
+    btn.append(Object.assign(document.createElement("b"), { textContent: t("networks.all") }));
     const latest = CATALOGUE.datasets.map((d) => d.publishedAt).filter((d): d is string => !!d).sort().at(-1);
-    if (latest) btn.append(` RINF up to ${fmtDate(latest)}`);
+    if (latest) btn.append(` ${t("networks.upTo", { date: fmtDate(latest) })}`);
   }
   if (summary.label && CATALOGUE.datasets.length > 1) {
     const badge = document.createElement("span");
     badge.className = `badge${summary.problems ? " warn" : summary.updating ? " updating" : ""}`;
     badge.textContent = summary.label;
-    if (summary.updating) badge.title = `${summary.updating} dataset${summary.updating === 1 ? "" : "s"} being updated`;
+    if (summary.updating) badge.title = tn("networks.updating", summary.updating);
     btn.append(" ", badge);
   }
   btn.hidden = false;
@@ -1306,7 +1309,7 @@ function buildDatasetsButton(): void {
     if (r.level === "unusable" || r.level === "limited") {
       const warn = document.createElement("span");
       warn.className = `badge ${r.level === "unusable" ? "warn" : "updating"}`;
-      warn.textContent = r.level === "unusable" ? "⚠ cannot route" : "few signals";
+      warn.textContent = r.level === "unusable" ? t("networks.cannotRoute") : t("networks.fewSignals");
       warn.title = r.detail ?? r.label;
       btn.append(" ", warn);
     }
@@ -1315,8 +1318,8 @@ function buildDatasetsButton(): void {
     if (unusable) {
       const warn = document.createElement("span");
       warn.className = "badge warn";
-      warn.textContent = `⚠ ${unusable} cannot route`;
-      warn.title = `${unusable} dataset${unusable === 1 ? "" : "s"} without what Routebook needs in RINF; see the Routing column`;
+      warn.textContent = t("networks.cannotRouteCount", { count: unusable });
+      warn.title = tn("networks.unusable", unusable);
       btn.append(" ", warn);
     }
   }
@@ -1354,7 +1357,7 @@ function updateProvenance(dataset: string | string[] | undefined = FILTER): void
       imName: listed?.imName ?? loaded?.imName,
     };
   }).filter((l): l is { text: string; imName: string | undefined } => !!l);
-  const envNote = ENV.key !== "prod" ? `RINF ${ENV.label}, ERA's acceptance environment · ` : "";
+  const envNote = ENV.key !== "prod" ? t("meta.acceptance", { env: ENV.label }) : "";
   if (lines.length) {
     // one line per dataset the route runs through, in travel order
     $("meta").textContent = envNote + lines.map((l) => l.text).join(" · ");
@@ -1363,7 +1366,7 @@ function updateProvenance(dataset: string | string[] | undefined = FILTER): void
   } else {
     const withData = DATASETS.length;
     const latest = CATALOGUE.datasets.map((d) => d.publishedAt).filter((d): d is string => !!d).sort().at(-1);
-    $("meta").textContent = `${envNote}${withData} RINF dataset${withData === 1 ? "" : "s"}${latest ? `, ERA publications up to ${fmtDate(latest)}` : ""}${CATALOGUE.checkedAt ? `, checked ${fmtDate(CATALOGUE.checkedAt, true)}` : ""}`;
+    $("meta").textContent = `${envNote}${tn("meta.datasets", withData)}${latest ? t("meta.publishedUpTo", { date: fmtDate(latest) }) : ""}${CATALOGUE.checkedAt ? t("meta.checked", { date: fmtDate(CATALOGUE.checkedAt, true) }) : ""}`;
     $("rinf-credit").textContent = rinfAttribution(credit(network ? imNamesOf(network) : undefined), { html: false });
   }
 }
@@ -1376,7 +1379,7 @@ function fitNetwork(): void {
   map.fitBounds(b, { padding: 30, duration: 0, maxZoom: 9 });
 }
 
-setState("loading", "Loading the RINF network…");
+setState("loading", t("app.loading"));
 const stylePromise = new Promise<void>((resolve) => {
   if (map.isStyleLoaded()) resolve();
   else map.once("style.load", () => resolve());
@@ -1387,7 +1390,7 @@ async function loadIndexOrBundle(): Promise<Network> {
   const indexed = await loadNetwork(DATA);
   if (indexed && indexed.ops.length) return indexed;
   // another environment has no bundle of its own to fall back on until its first sync is done
-  if (ENV !== ENVS[0] && !DATASETS.length) throw new Error(`This RouteBook has no RINF ${ENV.label} data yet. Switch back to ${ENVS[0]!.label} for now.`);
+  if (ENV !== ENVS[0] && !DATASETS.length) throw new Error(t("app.noEnvData", { env: ENV.label, prod: ENVS[0]!.label }));
   const id = pickDataset(DATASETS, FILTER ?? params.get("dataset") ?? params.get("country"), CONFIG.defaultDataset);
   const bundle = await loadBundle(`${DATA}${id}`, fetch, lang());
   engines.set(id, { engine: new RouteEngine(bundle.snapshot, engineOpts(bundle)), bundle });

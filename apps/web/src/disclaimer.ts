@@ -1,3 +1,4 @@
+import { t } from "./i18n/index.js";
 /**
  * The demo disclaimer: a hazard-striped banner across the top of the app, a
  * notice the user has to acknowledge once per wording, and a stamp on every
@@ -33,19 +34,20 @@ export interface Disclaimer {
 export const DISCLAIMER_VERSION = "2026-10-17";
 const ACCEPT_KEY = "routebook-disclaimer";
 
-export const DEFAULT_PUBLISHER = "The publisher of this site";
+/** Marks the default publisher; shown as "the publisher of this site" in the user's language. */
+export const DEFAULT_PUBLISHER = "The publisher of this site"; // i18n-ignore
 
 export function defaultDisclaimer(publisher = DEFAULT_PUBLISHER): Disclaimer {
   return {
     publisher,
-    banner: "Demo environment: not for operational use. RINF data is shown as published by ERA, without warranty.",
-    title: "This is a demonstration",
+    banner: t("disclaimer.banner"),
+    title: t("disclaimer.title"),
     text: [
-      "Routebook is a demo. It is not meant for a production or operational environment: do not drive, plan or dispatch trains with it. Official routebooks come from the infrastructure manager.",
-      "The data is the Register of Infrastructure (RINF) as the infrastructure managers published it through the European Union Agency for Railways (ERA). It is shown as it is: it may be incomplete, out of date or wrong, and parts a routebook needs are missing from RINF altogether (the app marks them).",
-      `${publisher} does not manage this data and is not responsible for it. The app, the routes and the routebooks it derives are provided as they are, without any warranty, and ${publisher === DEFAULT_PUBLISHER ? "the publisher accepts" : `${publisher} accepts`} no liability for decisions taken on the basis of what is shown.`,
+      t("disclaimer.demo"),
+      t("disclaimer.data"),
+      publisher === DEFAULT_PUBLISHER ? t("disclaimer.liabilityDefault") : t("disclaimer.liability", { publisher }),
     ],
-    print: "DEMO: NOT FOR OPERATIONAL USE",
+    print: t("disclaimer.print"),
   };
 }
 
@@ -118,7 +120,7 @@ export function installDisclaimer(d: Disclaimer, root: Document = document): voi
     const more = root.createElement("button");
     more.type = "button";
     more.className = "dc-more";
-    more.textContent = "Read the disclaimer";
+    more.textContent = t("disclaimer.read");
     more.addEventListener("click", () => showNotice(d, root, false));
     banner.append(icon, text, more);
     banner.hidden = false;
@@ -147,15 +149,15 @@ function showNotice(d: Disclaimer, root: Document, mustAccept: boolean): void {
   h.id = "dc-title";
   h.textContent = d.title;
   dlg.append(stripe, h);
-  for (const t of d.text) {
+  for (const paragraph of d.text) {
     const p = root.createElement("p");
-    p.textContent = t;
+    p.textContent = paragraph;
     dlg.append(p);
   }
   const btn = root.createElement("button");
   btn.type = "button";
   btn.className = "btn dc-accept";
-  btn.textContent = mustAccept ? "I understand, this is a demo" : "Close";
+  btn.textContent = mustAccept ? t("disclaimer.accept") : t("disclaimer.close");
   btn.addEventListener("click", () => {
     if (mustAccept) acceptDisclaimer(d);
     dlg!.close();

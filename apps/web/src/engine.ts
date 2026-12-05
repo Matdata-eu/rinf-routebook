@@ -16,6 +16,7 @@ import {
   type SwitchInfo,
 } from "@routebook/schematic";
 import { buildRouteGeometry, type RouteGeometry } from "./geometry.js";
+import { t } from "./i18n/index.js";
 
 export interface Bundle {
   snapshot: Snapshot;
@@ -173,14 +174,14 @@ export class RouteEngine {
   }
 
   route(from: OperationalPoint, to: OperationalPoint): RouteResult {
-    if (from.id === to.id) throw new Error("Origin and destination are the same");
+    if (from.id === to.id) throw new Error(t("route.same"));
     const src = opEndpoint(from), dst = opEndpoint(to);
-    if (src.intervals.length === 0) throw new Error(`${from.name} has no position on the track network in RINF`);
-    if (dst.intervals.length === 0) throw new Error(`${to.name} has no position on the track network in RINF`);
+    if (src.intervals.length === 0) throw new Error(t("route.noPosition", { name: from.name }));
+    if (dst.intervals.length === 0) throw new Error(t("route.noPosition", { name: to.name }));
     const route = this.graph.route(src.intervals, dst.intervals, { costModel: this.costModel });
-    if (!route) throw new Error(`No route between ${from.name} and ${to.name} (not connected in the RINF topology)`);
+    if (!route) throw new Error(t("route.notConnected", { from: from.name, to: to.name }));
     // the routebook only reports what lies on the tracks the train runs over, so the route must be one movement
-    if (this.graph.breaks(route).length) throw new Error(`The route between ${from.name} and ${to.name} is not continuous`);
+    if (this.graph.breaks(route).length) throw new Error(t("route.notContinuous", { from: from.name, to: to.name }));
     const built = buildRoutebook({ index: this.index, route, from, to, endpointModes: { from: src.mode, to: dst.mode } });
     const routebook = this.networks ? addBorderItems(built, this.networks) : built;
     const geometry = buildRouteGeometry(route, this.snapshot.geometry ?? {}, this.graph.lengths);
