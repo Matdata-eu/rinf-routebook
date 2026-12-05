@@ -4,6 +4,7 @@ import type { Routebook, RoutebookItem } from "@routebook/routebook";
 import type { RouteResult } from "./engine.js";
 import type { LngLat } from "./geometry.js";
 import { TrainLayer } from "./train-layer.js";
+import { t, type MessageKey } from "./i18n/index.js";
 import { mapColors } from "./theme.js";
 import {
   along,
@@ -290,8 +291,8 @@ export class DriveView {
     const b = this.ui.play as HTMLButtonElement | undefined;
     if (b) {
       b.textContent = this.playing ? "❚❚" : "▶";
-      b.setAttribute("aria-label", this.playing ? "Pause" : "Play");
-      b.title = this.playing ? "Pause (space)" : "Play (space)";
+      b.setAttribute("aria-label", this.playing ? t("drv.pause") : t("drv.play"));
+      b.title = this.playing ? t("drv.pauseTitle") : t("drv.playTitle");
     }
   }
 
@@ -314,7 +315,7 @@ export class DriveView {
     const hud = el("div", "drive-hud");
     const ui = this.ui;
 
-    const empty = el("p", "drv-empty", "Choose a route to drive it: the camera follows a train along the route, and the routebook is read out as what lies ahead.");
+    const empty = el("p", "drv-empty", t("drv.empty"));
     ui.empty = empty;
 
     // next cue, like a satnav's next turn
@@ -339,7 +340,7 @@ export class DriveView {
     ui.speed = el("span", "drv-speed", "0");
     speedo.append(ui.speed, el("small", undefined, "km/h"));
     ui.limit = el("div", "drv-limit", "–");
-    ui.limit.title = "Maximum speed in force (RINF)";
+    ui.limit.title = t("drv.limit");
     const facts = el("div", "drv-facts");
     ui.grad = el("span", "drv-grad");
     ui.line = el("span", "drv-line");
@@ -353,8 +354,8 @@ export class DriveView {
     play.addEventListener("click", () => this.setPlaying(!this.playing));
     ui.play = play;
     const rate = el("select", "drv-rate");
-    rate.title = "Playback speed";
-    rate.setAttribute("aria-label", "Playback speed");
+    rate.title = t("drv.rate");
+    rate.setAttribute("aria-label", t("drv.rate"));
     for (const r of RATES) {
       const o = el("option", undefined, `${r}×`);
       o.value = String(r);
@@ -363,11 +364,11 @@ export class DriveView {
     rate.addEventListener("change", () => (this.rate = Number(rate.value)));
     const cams = el("div", "drv-cams");
     cams.setAttribute("role", "group");
-    cams.setAttribute("aria-label", "Camera");
-    for (const [mode, label, title] of [["chase", "Chase", "Behind the train"], ["cab", "Cab", "Low, close behind the cab"], ["top", "Top", "From above, heading up"]] as const) {
-      const b = el("button", "btn", label);
+    cams.setAttribute("aria-label", t("drv.camera"));
+    for (const mode of ["chase", "cab", "top"] as const) {
+      const b = el("button", "btn", t(`drv.cam.${mode}` as MessageKey));
       b.type = "button";
-      b.title = title;
+      b.title = t(`drv.cam.${mode}Title` as MessageKey);
       b.dataset.camera = mode;
       b.setAttribute("aria-pressed", String(mode === this.camera));
       b.addEventListener("click", () => this.setCamera(mode));
@@ -378,7 +379,7 @@ export class DriveView {
     scrub.min = "0";
     scrub.step = "10";
     scrub.value = "0";
-    scrub.setAttribute("aria-label", "Position along the route");
+    scrub.setAttribute("aria-label", t("drv.position"));
     scrub.addEventListener("input", () => this.seek(Number(scrub.value)));
     ui.scrub = scrub;
     const where = el("div", "drv-where");
@@ -388,7 +389,7 @@ export class DriveView {
     where.append(ui.pos, ui.next);
     bar.append(play, rate, cams, scrub, where);
 
-    const note = el("p", "drv-note", "Simulated run at the RINF maximum speeds. Not for operational use.");
+    const note = el("p", "drv-note", t("drv.note"));
     hud.append(empty, cue, ui.tunnel, cluster, bar, note);
     return hud;
   }
@@ -434,17 +435,17 @@ export class DriveView {
     const g = gradientAt(rb, d);
     this.ui.grad!.textContent = g === undefined ? "" : `${g > 0 ? "↗ +" : g < 0 ? "↘ " : ""}${g.toFixed(1)} ‰`;
     this.ui.line!.textContent = lineAt(rb, d) ?? "";
-    const t = tunnelAt(rb, d);
-    this.ui.tunnel!.hidden = !t;
-    this.hud.classList.toggle("in-tunnel", !!t);
-    if (t) this.ui.tunnel!.textContent = `In tunnel: ${t.label ?? "tunnel"}`;
+    const tunnel = tunnelAt(rb, d);
+    this.ui.tunnel!.hidden = !tunnel;
+    this.hud.classList.toggle("in-tunnel", !!tunnel);
+    if (tunnel) this.ui.tunnel!.textContent = tunnel.label ? t("drv.inTunnelNamed", { name: tunnel.label }) : t("drv.inTunnel");
 
     this.ui.pos!.textContent = `${(d / 1000).toFixed(1)} / ${(rb.length / 1000).toFixed(1)} km`;
     const stop = nextStop(rb, d);
     this.ui.next!.textContent = stop
-      ? `${stop.item.label ?? "next point"} in ${formatDistance(stop.ahead)} · ${formatDuration(runningTime(run.profile, d, stop.item.distance))}`
+      ? t("drv.nextStop", { name: stop.item.label ?? t("drv.nextPoint"), distance: formatDistance(stop.ahead), time: formatDuration(runningTime(run.profile, d, stop.item.distance)) })
       : sim.finished
-        ? `Arrived at ${rb.to.name}`
+        ? t("drv.arrived", { name: rb.to.name })
         : "";
 
     this.renderMarkers(run, d);
@@ -517,29 +518,32 @@ export class DriveView {
 function cueText(item: RoutebookItem): string {
   switch (item.kind) {
     case "signal": {
-      const t = item.data?.signalType ? `${String(item.data.signalType)} signal` : "Signal";
-      return item.label ? `${t[0]!.toUpperCase()}${t.slice(1)} ${item.label}` : t;
+      const type = item.data?.signalType ? String(item.data.signalType) : undefined;
+      const text = type ? t("drv.signalTyped", { type, label: item.label ?? "" }) : t("drv.signal", { label: item.label ?? "" });
+      return ucFirst(text.trim());
     }
     case "speed":
-      return `Speed ${String(item.data?.speed)} km/h`;
+      return t("drv.speed", { speed: String(item.data?.speed) });
     case "op":
-      return item.label ?? "Operational point";
+      return item.label ?? t("kind.op");
     case "destination":
-      return `Arrive at ${item.label ?? "destination"}`;
+      return t("drv.arriveAt", { name: item.label ?? t("drv.destination") });
     case "tunnel":
-      return `Tunnel ${item.label ?? ""}${typeof item.data?.length === "number" ? ` (${formatDistance(item.data.length as number)})` : ""}`;
+      return `${t("kind.tunnel")} ${item.label ?? ""}${typeof item.data?.length === "number" ? ` (${formatDistance(item.data.length as number)})` : ""}`;
     case "levelCrossing":
-      return item.label ? `Level crossing ${item.label}` : "Level crossing";
+      return item.label ? `${t("kind.levelCrossing")} ${item.label}` : t("kind.levelCrossing");
     case "border":
-      return `Infrastructure manager change: ${item.label ?? ""}`;
+      return `${t("kind.border")}: ${item.label ?? ""}`;
     case "separation": {
-      const what = [item.data?.switchOffBreaker === true ? "main breaker off" : "", item.data?.pantographLowered === true ? "pantograph down" : ""].filter(Boolean).join(", ");
-      return `${item.label ?? "Separation"}${what ? ` (${what})` : ""}`;
+      const what = [item.data?.switchOffBreaker === true ? t("drv.breakerOff") : "", item.data?.pantographLowered === true ? t("drv.pantographDown") : ""].filter(Boolean).join(", ");
+      return `${item.label ?? t("kind.separation")}${what ? ` (${what})` : ""}`;
     }
     default:
       return item.label ?? item.kind;
   }
 }
+
+const ucFirst = (s: string) => (s ? `${s[0]!.toUpperCase()}${s.slice(1)}` : s);
 
 const NS = "http://www.w3.org/2000/svg";
 

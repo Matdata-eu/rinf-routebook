@@ -1,5 +1,6 @@
 import { schematicDistance, schematicX, type Schematic, type SchematicTrack } from "@routebook/schematic";
 import type { Routebook, RoutebookItem } from "@routebook/routebook";
+import { fmtNumber, t, type MessageKey } from "./i18n/index.js";
 
 /**
  * Piecewise-linear x scale for the schematic: around switches and stations
@@ -210,7 +211,7 @@ export function labelRows(labels: Array<{ x: number; width: number }>, rows: num
   });
 }
 
-const RULE_TEXT = { name: "same track name", type: "same track type", curvature: "closest curvature" } as const;
+const RULE_TEXT: Record<string, MessageKey> = { name: "sch.rule.name", type: "sch.rule.type", curvature: "sch.rule.curvature" };
 
 function stationXs(s: Schematic, rb: Routebook): { busy: number[]; from: number; to: number } {
   const xsAll = s.tracks.flatMap((t) => [t.from.x, t.to.x]);
@@ -265,7 +266,7 @@ export function renderSchematic(root: HTMLElement, s: Schematic, rb: Routebook, 
   const height = TOP + (s.maxLane - s.minLane + 1) * LANE + BOTTOM;
   const space = new LabelSpace();
 
-  const svg = el("svg", { width, height, viewBox: `0 0 ${width} ${height}`, class: "sch-svg", role: "img", "aria-label": `Schematic track layout ${rb.from.name} to ${rb.to.name}` });
+  const svg = el("svg", { width, height, viewBox: `0 0 ${width} ${height}`, class: "sch-svg", role: "img", "aria-label": t("sch.aria", { from: rb.from.name, to: rb.to.name }) });
 
   // OP columns (their names go in the top band, drawn last)
   const ops = el("g", { class: "sch-ops" }, svg);
@@ -305,12 +306,12 @@ export function renderSchematic(root: HTMLElement, s: Schematic, rb: Routebook, 
     if (!span) continue;
     const x0 = dx(span[0]), x1 = dx(span[1]);
     const r = el("rect", { x: x0, y: sy(0) - 9, width: Math.max(2, x1 - x0), height: 18, rx: 3, class: "sch-tunnel" }, tunnels);
-    title(r, `Tunnel ${i.label ?? ""} · ${((span[1] - span[0]) / 1000).toFixed(2)} km`);
+    title(r, `${t("kind.tunnel")} ${i.label ?? ""} · ${fmtNumber((span[1] - span[0]) / 1000, 2)} km`);
   }
   for (const [key, d] of open) {
     const it = rb.items.find((j) => j.kind === "tunnel" && (j.source ?? j.label) === key);
     const x0 = dx(d), x1 = dx(s.length);
-    title(el("rect", { x: x0, y: sy(0) - 9, width: Math.max(2, x1 - x0), height: 18, rx: 3, class: "sch-tunnel" }, tunnels), `Tunnel ${it?.label ?? ""}`);
+    title(el("rect", { x: x0, y: sy(0) - 9, width: Math.max(2, x1 - x0), height: 18, rx: 3, class: "sch-tunnel" }, tunnels), `${t("kind.tunnel")} ${it?.label ?? ""}`);
   }
 
   // tracks: off-route first, the route on top
@@ -318,26 +319,26 @@ export function renderSchematic(root: HTMLElement, s: Schematic, rb: Routebook, 
   const labels = el("g", { class: "sch-labels" }, svg);
   const ordered = [...s.tracks.filter((t) => !t.onRoute), ...s.tracks.filter((t) => t.onRoute)];
   const trackLabels: Array<{ x0: number; x1: number; y: number; text: string }> = [];
-  for (const t of ordered) {
-    const pts = trackPath(t, sx, sy);
-    const cls = ["sch-track", t.onRoute ? "on-route" : "", t.kind ? `kind-${t.kind}` : "", t.stub ? "stub" : ""].filter(Boolean).join(" ");
+  for (const tr of ordered) {
+    const pts = trackPath(tr, sx, sy);
+    const cls = ["sch-track", tr.onRoute ? "on-route" : "", tr.kind ? `kind-${tr.kind}` : "", tr.stub ? "stub" : ""].filter(Boolean).join(" ");
     const line = el("polyline", { points: pts.map((p) => p.map((v) => v.toFixed(1)).join(",")).join(" "), class: cls }, layer);
-    title(line, `Track ${t.track ?? "?"}${t.kind ? ` (${t.kind})` : ""}${t.stub ? " · continues outside the view" : ""}\n${t.ne}`);
-    if (t.lane !== null && t.track && !t.onRoute) {
+    title(line, `${t("sch.track", { track: tr.track ?? "?" })}${tr.kind ? ` (${tr.kind})` : ""}${tr.stub ? ` · ${t("sch.continues")}` : ""}\n${tr.ne}`);
+    if (tr.lane !== null && tr.track && !tr.onRoute) {
       // on the longest horizontal piece
       let best: [number, number, number] | undefined;
       for (let i = 1; i < pts.length; i++) {
         const p = pts[i - 1]!, q = pts[i]!;
         if (Math.abs(p[1] - q[1]) < 0.5 && (!best || Math.abs(q[0] - p[0]) > best[1] - best[0])) best = [Math.min(p[0], q[0]), Math.max(p[0], q[0]), p[1]];
       }
-      if (best) trackLabels.push({ x0: best[0], x1: best[1], y: best[2], text: t.track });
+      if (best) trackLabels.push({ x0: best[0], x1: best[1], y: best[2], text: tr.track });
     }
-    if (t.towards) {
+    if (tr.towards) {
       // where a line that leaves the view goes
       const [a, b] = [pts.at(-2) ?? pts[0]!, pts.at(-1)!];
       const right = b[0] >= a[0];
       const tx = el("text", { x: b[0] + (right ? 3 : -3), y: b[1] + 3, "text-anchor": right ? "start" : "end", class: "sch-towards" }, labels);
-      tx.textContent = right ? `${t.towards} →` : `← ${t.towards}`;
+      tx.textContent = right ? `${tr.towards} →` : `← ${tr.towards}`;
     }
   }
 
@@ -348,14 +349,14 @@ export function renderSchematic(root: HTMLElement, s: Schematic, rb: Routebook, 
     const far = (c.dir > 0 ? Math.max(a[0]!, b[0]!) : Math.min(a[0]!, b[0]!)) + bulge;
     const d = `M${a[0]!.toFixed(1)},${a[1]!.toFixed(1)} C${far.toFixed(1)},${a[1]!.toFixed(1)} ${far.toFixed(1)},${b[1]!.toFixed(1)} ${b[0]!.toFixed(1)},${b[1]!.toFixed(1)}`;
     const arc = el("path", { d, class: `sch-connection${c.kind ? ` kind-${c.kind}` : ""}` }, layer);
-    title(arc, `Track ${c.track ?? "?"} joins these two ends (${Math.round(c.length)} m): both ends point the same way along the route, as in a triangle or a loop\n${c.ne}`);
+    title(arc, `${t("sch.loop", { track: c.track ?? "?", m: fmtNumber(Math.round(c.length)) })}\n${c.ne}`);
   }
 
   // a track over or under the route without a switch: a short gap marker across the route
   for (const b of s.bridges ?? []) {
     const g = el("g", { transform: `translate(${sx(b.x).toFixed(1)},${sy(0)})`, class: "sch-bridge" }, layer);
     el("path", { d: "M-7,-8 L-4,-5 L-4,5 L-7,8 M7,-8 L4,-5 L4,5 L7,8" }, g);
-    title(g, `Track ${b.track ?? "?"} crosses here without a switch (a bridge or a flat crossing, from the track geometry)\n${b.ne}`);
+    title(g, `${t("sch.bridge", { track: b.track ?? "?" })}\n${b.ne}`);
   }
 
   // crossings and slips: both tracks straight through, marked with an X
@@ -364,7 +365,7 @@ export function renderSchematic(root: HTMLElement, s: Schematic, rb: Routebook, 
     const x = sx(c.x), y = sy(c.y);
     const g = el("g", { transform: `translate(${x.toFixed(1)},${y.toFixed(1)})`, class: `sch-crossing${c.onRoute ? " on-route" : ""}` }, sw);
     el("path", { d: "M-4,-4 L4,4 M-4,4 L4,-4" }, g);
-    title(g, c.legs ? `Junction of ${c.legs} tracks in one node of the RINF topology (drawn approximately)` : c.slip ? "Slip switch" : "Crossing");
+    title(g, c.legs ? t("sch.junction", { count: c.legs }) : c.slip ? t("sch.slip") : t("sch.crossing"));
   }
 
   // switches; the numbers of those on the route get the label space first, then track names
@@ -373,10 +374,10 @@ export function renderSchematic(root: HTMLElement, s: Schematic, rb: Routebook, 
     const c = el("circle", { cx: sx(w.x), cy: sy(w.y), r: w.onRoute ? 3.5 : 2.5, class: `sch-switch${w.onRoute ? " on-route" : ""}${w.routeDeviates ? " route-deviates" : ""}` }, sw);
     title(
       c,
-      `Switch ${w.label ?? "(no RINF switch)"}\n` +
-        `Deviating branch: ${w.deviatingSide} of the continuous one (${w.deviates > 0 ? "up" : "down"} here), ${w.facing ? "facing" : "trailing"} in the direction of travel\n` +
-        `Continuous branch chosen by: ${RULE_TEXT[w.rule]}` +
-        (w.routeDeviates ? "\nThe route takes the deviating branch" : ""),
+      `${t("sch.switch", { label: w.label ?? t("sch.noRinfSwitch") })}\n` +
+        `${t(w.deviatingSide === "left" ? (w.facing ? "sch.devLeftFacing" : "sch.devLeftTrailing") : w.facing ? "sch.devRightFacing" : "sch.devRightTrailing", { updown: t(w.deviates > 0 ? "sch.up" : "sch.down") })}\n` +
+        t("sch.ruleChosen", { rule: RULE_TEXT[w.rule] ? t(RULE_TEXT[w.rule]!) : String(w.rule) }) +
+        (w.routeDeviates ? `\n${t("sch.routeDeviates")}` : ""),
     );
     if (w.label && (w.onRoute || opts.zoom >= SWITCH_LABEL_ZOOM)) switchLabels.push({ x: sx(w.x), y: sy(w.y) + (w.deviates > 0 ? 15 : -7), text: shortSwitchLabel(w.label), onRoute: w.onRoute });
   }
@@ -409,7 +410,7 @@ export function renderSchematic(root: HTMLElement, s: Schematic, rb: Routebook, 
     const g = el("g", { transform: `translate(${p.toFixed(1)},${y})`, class: [type ? `type-${type}` : "", isMain(i) ? "main" : ""].filter(Boolean).join(" ") }, sig);
     el("path", { d: "M0,4 V12 M0,12 h5", class: "sch-signal" }, g);
     if (both) el("path", { d: "M0,-4 V-12 M0,-12 h-5", class: "sch-signal" }, g);
-    title(g, `Signal ${i.label ?? ""}${type ? ` (${type})` : ""} · ${(i.distance / 1000).toFixed(3)} km${both ? " · both directions" : ""}`);
+    title(g, `${t("kind.signal")} ${i.label ?? ""}${type ? ` (${type})` : ""} · ${fmtNumber(i.distance / 1000, 3)} km${both ? ` · ${t("sch.bothDirections")}` : ""}`);
   }
   // labels: main signals first, so they win the space
   for (const i of [...signals.filter(isMain), ...signals.filter((i) => !isMain(i))]) {
@@ -426,7 +427,7 @@ export function renderSchematic(root: HTMLElement, s: Schematic, rb: Routebook, 
     if (i.kind !== "levelCrossing") continue;
     const g = el("g", { transform: `translate(${dx(i.distance).toFixed(1)},${sy(0)})`, class: "sch-lc" }, lcs);
     el("path", { d: "M-3,-9 V9 M3,-9 V9" }, g);
-    title(g, `Level crossing ${i.label ?? ""} · ${(i.distance / 1000).toFixed(3)} km`);
+    title(g, `${t("kind.levelCrossing")} ${i.label ?? ""} · ${fmtNumber(i.distance / 1000, 3)} km`);
   }
 
   // top band: OP names, kept at the top of the view while scrolling down
