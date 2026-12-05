@@ -54,6 +54,7 @@
     "disclaimer.liability": "{publisher} ne gère pas ces données et n'en est pas responsable. L'application, les itinéraires et les livrets qui en sont tirés sont fournis en l'état, sans aucune garantie, et {publisher} décline toute responsabilité pour les décisions prises sur la base de ce qui est affiché.",
     "disclaimer.print": "DÉMO : PAS POUR UN USAGE OPÉRATIONNEL",
     "disclaimer.read": "Lire l'avertissement",
+    "disclaimer.englishApplies": "En cas de divergence entre cette traduction et le texte anglais, le texte anglais fait foi.",
     "disclaimer.accept": "J'ai compris, c'est une démo",
     "common.close": "Fermer",
     "basemap.streets": "Rues",

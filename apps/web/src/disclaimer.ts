@@ -1,4 +1,4 @@
-import { t } from "./i18n/index.js";
+import { machineTranslated, t } from "./i18n/index.js";
 /**
  * The demo disclaimer: a hazard-striped banner across the top of the app, a
  * notice the user has to acknowledge once per wording, and a stamp on every
@@ -152,6 +152,13 @@ function showNotice(d: Disclaimer, root: Document, mustAccept: boolean): void {
   for (const paragraph of d.text) {
     const p = root.createElement("p");
     p.textContent = paragraph;
+    dlg.append(p);
+  }
+  if (machineTranslated()) {
+    // the notice carries liability wording, so say plainly that this is a machine translation
+    const p = root.createElement("p");
+    p.className = "dc-machine";
+    p.textContent = `${t("lang.machine")} ${t("disclaimer.englishApplies")}`;
     dlg.append(p);
   }
   const btn = root.createElement("button");

@@ -64,6 +64,7 @@ export const en = {
   "disclaimer.liability": "{publisher} does not manage this data and is not responsible for it. The app, the routes and the routebooks it derives are provided as they are, without any warranty, and {publisher} accepts no liability for decisions taken on the basis of what is shown.",
   "disclaimer.print": "DEMO: NOT FOR OPERATIONAL USE",
   "disclaimer.read": "Read the disclaimer",
+  "disclaimer.englishApplies": "Where this translation and the English text differ, the English text applies.",
   "disclaimer.accept": "I understand, this is a demo",
   "common.close": "Close",
 
