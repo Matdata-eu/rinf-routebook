@@ -50,6 +50,17 @@ describe("TSI OPE D2 contents", () => {
     expect(row("2.2.1.3").state).toBe("notInRinf");
   });
 
+  it("reads the D2 parameters RINF keeps per track and per section of line", () => {
+    const withAto = stretches.map((s, i) => ({ ...s, params: { ...s.params, ...(i === 2 ? { atoGrade: "GoA2" } : {}), operationalRegime: "Double track" }, notApplicable: [...(s.notApplicable ?? []), ...(i < 2 ? ["atoGrade", "atoVersion", "atoComm"] : [])] }));
+    const rows = d2Contents({ ...rb, stretches: withAto });
+    expect(rows.find((r) => r.id === "3.2.7" && r.title === "Operational regime")!.state).toBe("shown");
+    const ato = rows.find((r) => r.id === "3.4.8 / 3.4.9")!;
+    expect(ato.state).toBe("partly"); // version and communication system on the ATO stretch not published
+    expect(ato.shares!.notApplicable).toBeCloseTo(2 / 3);
+    expect(rows.find((r) => r.id === "3.4.10")!.state).toBe("notPublished");
+    expect(D2_ELEMENTS.filter((e) => e.source.type === "later").map((e) => (e.source as { part: number }).part).sort()).not.toContain(2);
+  });
+
   it("doesn't call parameters unpublished on a bundle without section parameters", () => {
     expect(d2Contents({ items, length: 3000 }).find((r) => r.id === "3.3.1")!.state).toBe("later");
   });

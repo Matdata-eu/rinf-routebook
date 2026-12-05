@@ -1,4 +1,5 @@
-# Track-level parameters a driver needs per section: energy, train protection, radio, gauge.
+# Track-level parameters a driver needs per section: energy, train protection, radio, gauge, and the
+# other TSI OPE Appendix D2 elements RINF keeps per track or per section of line (see docs/tsi-ope-d2.md).
 # {{graph}} is replaced by the country named graph IRI (Norway: <http://data.europa.eu/949/graph/0076>).
 # ?key is Routebook's name for the parameter (see packages/routebook/src/params.ts); ?label is the
 # SKOS preferred label of a concept value, from ERA's RINF code lists.
@@ -17,6 +18,14 @@ SELECT ?track ?key ?v ?label WHERE {
         ("gauge" era:wheelSetGauge)
         ("gauging" era:gaugingProfile)
         ("pantographHead" era:tsiPantographHead)
+        ("bigMetalMass" era:bigMetalMass)
+        ("etcsDegraded" era:etcsDegradedSituation)
+        ("atoGrade" era:atoGradeAutomation)
+        ("atoVersion" era:atoSystemVersion)
+        ("atoComm" era:atoCommunicationSystem)
+        ("eddyCurrentBraking" era:eddyCurrentBraking)
+        ("magneticBraking" era:magneticBraking)
+        ("trackDirection" era:trackDirection)
       }
       ?track ?p ?v .
     } UNION {
@@ -24,8 +33,11 @@ SELECT ?track ?key ?v ?label WHERE {
         ("contactLine" era:contactLineSystem era:contactLineSystemType)
         ("energySupply" era:contactLineSystem era:energySupplySystem)
         ("maxTrainCurrent" era:contactLineSystem era:maxTrainCurrent)
+        ("maxCurrentStandstill" era:contactLineSystem era:maxCurrentStandstillPantograph)
+        ("regenerativeBraking" era:contactLineSystem era:conditionalRegenerativeBrake)
         ("etcsLevel" era:etcs era:etcsLevelType)
         ("etcsBaseline" era:etcs era:etcsBaseline)
+        ("trainIntegrity" era:etcs era:trainIntegrityOnBoardRequired)
         ("lineCategory" era:trackLoadCapability era:loadCapabilityLineCategory)
         ("raisedPantographs.number" era:trackRaisedPantographsDistanceAndSpeed era:raisedPantographsNumber)
         ("raisedPantographs.distance" era:trackRaisedPantographsDistanceAndSpeed era:raisedPantographsDistance)
@@ -33,6 +45,14 @@ SELECT ?track ?key ?v ?label WHERE {
       }
       ?track ?p ?o .
       ?o ?q ?v .
+    } UNION {
+      # kept on the section of line the track belongs to
+      VALUES (?key ?p) {
+        ("operationalRegime" era:operationalRegimeType)
+        ("operatingLanguage" era:operatingLanguage)
+      }
+      { ?track era:isPartOf ?sol } UNION { ?sol era:hasPart ?track }
+      ?sol a era:SectionOfLine ; ?p ?v .
     }
   }
   OPTIONAL {

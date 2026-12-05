@@ -1,6 +1,7 @@
 # What the infrastructure manager declares about parameters it gives no value for:
 # era:notApplicable (the parameter does not apply here, e.g. no ETCS) or era:notYetAvailable.
-# Read on the track and on the objects it points to (contact line system, ETCS, load capability).
+# Read on the track, on the objects it points to (contact line system, ETCS, load capability) and on
+# the section of line the track belongs to.
 # {{graph}} is replaced by the country named graph IRI (Norway: <http://data.europa.eu/949/graph/0076>).
 PREFIX era:  <http://data.europa.eu/949/>
 
@@ -14,6 +15,11 @@ SELECT ?track ?state ?prop WHERE { GRAPH {{graph}} {
     era:gsmRVersion era:legacyRadioSystem
     era:wheelSetGauge era:gaugingProfile era:trackLoadCapability era:loadCapabilityLineCategory
     era:trackPhaseInfo era:trackSystemSeparationInfo
+    era:maxCurrentStandstillPantograph era:conditionalRegenerativeBrake
+    era:trainIntegrityOnBoardRequired era:bigMetalMass era:etcsDegradedSituation
+    era:atoGradeAutomation era:atoSystemVersion era:atoCommunicationSystem
+    era:eddyCurrentBraking era:magneticBraking era:trackDirection
+    era:operationalRegimeType era:operatingLanguage
   }
   ?track a era:Track .
   {
@@ -22,5 +28,8 @@ SELECT ?track ?state ?prop WHERE { GRAPH {{graph}} {
     VALUES ?via { era:contactLineSystem era:etcs era:trackLoadCapability }
     ?track ?via ?o .
     ?o ?state ?prop .
+  } UNION {
+    { ?track era:isPartOf ?sol } UNION { ?sol era:hasPart ?track }
+    ?sol a era:SectionOfLine ; ?state ?prop .
   }
 } }
