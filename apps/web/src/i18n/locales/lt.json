@@ -44,6 +44,7 @@
     "route.noPosition": "{name} RINF neturi padėties kelių tinkle",
     "route.notConnected": "Nėra maršruto {from}–{to} (nesujungti RINF topologijoje)",
     "route.notContinuous": "Maršrutas {from}–{to} nėra ištisinis",
+    "route.viaUnknown": "Maršrutas turi eiti per {codes}, kurio čia esančiuose duomenyse nėra, todėl maršrutas nerodomas",
     "env.prod": "RINF, kaip paskelbė ERA (gamybinė)",
     "env.uat": "ERA priėmimo aplinka (UAT): bandomieji įkėlimai ir kita ontologijos versija, ne paskelbtas registras",
     "disclaimer.banner": "Demonstracinė aplinka: ne eksploatacijai. RINF duomenys rodomi taip, kaip paskelbė ERA, be garantijos.",

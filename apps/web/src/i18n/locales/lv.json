@@ -44,6 +44,7 @@
     "route.noPosition": "{name} RINF nav novietojuma sliežu ceļu tīklā",
     "route.notConnected": "Nav maršruta {from}–{to} (nav savienoti RINF topoloģijā)",
     "route.notContinuous": "Maršruts {from}–{to} nav nepārtraukts",
+    "route.viaUnknown": "Maršrutam jāiet caur {codes}, kas nav šeit esošajos datos, tāpēc maršruts netiek rādīts",
     "env.prod": "RINF, kā publicējusi ERA (ražošana)",
     "env.uat": "ERA pieņemšanas vide (UAT): izmēģinājuma augšupielādes un nākamā ontoloģijas versija, nevis publicētais reģistrs",
     "disclaimer.banner": "Demonstrācijas vide: nav paredzēta ekspluatācijai. RINF dati tiek rādīti, kā tos publicējusi ERA, bez garantijas.",

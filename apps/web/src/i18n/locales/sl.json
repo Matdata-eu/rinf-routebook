@@ -44,6 +44,7 @@
     "route.noPosition": "{name} v RINF nima položaja na tirnem omrežju",
     "route.notConnected": "Med {from} in {to} ni poti (nista povezana v topologiji RINF)",
     "route.notContinuous": "Pot med {from} in {to} ni neprekinjena",
+    "route.viaUnknown": "Pot mora potekati skozi {codes}, ki ga v tukajšnjih podatkih ni, zato pot ni prikazana",
     "env.prod": "RINF, kot ga je objavila ERA (produkcija)",
     "env.uat": "Prevzemno okolje ERA (UAT): poskusna nalaganja in naslednja različica ontologije, ne objavljeni register",
     "disclaimer.banner": "Predstavitveno okolje: ni za operativno uporabo. Podatki RINF so prikazani tako, kot jih je objavila ERA, brez jamstva.",

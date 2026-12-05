@@ -44,6 +44,7 @@
     "route.noPosition": "Kohal {name} pole RINF-is asukohta rööbasteedevõrgus",
     "route.notConnected": "Marsruuti {from}–{to} pole (RINF-i topoloogias ühendamata)",
     "route.notContinuous": "Marsruut {from}–{to} ei ole katkematu",
+    "route.viaUnknown": "Marsruut peab läbima {codes}, mida siinsetes andmetes pole, seega marsruuti ei näidata",
     "env.prod": "RINF ERA avaldatud kujul (tootmine)",
     "env.uat": "ERA vastuvõtukeskkond (UAT): proovilaadimised ja ontoloogia järgmine versioon, mitte avaldatud register",
     "disclaimer.banner": "Demokeskkond: mitte tegevuskasutuseks. RINF-i andmed kuvatakse ERA avaldatud kujul, ilma garantiita.",

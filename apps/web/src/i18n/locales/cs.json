@@ -44,6 +44,7 @@
     "route.noPosition": "{name} nemá v RINF polohu na kolejové síti",
     "route.notConnected": "Mezi {from} a {to} neexistuje trasa (nejsou propojeny v topologii RINF)",
     "route.notContinuous": "Trasa mezi {from} a {to} není souvislá",
+    "route.viaUnknown": "Trasa musí vést přes {codes}, který zde v datech není, proto se žádná trasa nezobrazí",
     "env.prod": "RINF, jak jej zveřejnila ERA (produkce)",
     "env.uat": "Akceptační prostředí ERA (UAT): zkušební nahrávky a příští verze ontologie, nikoli zveřejněný registr",
     "disclaimer.banner": "Demonstrační prostředí: není určeno k provoznímu použití. Data RINF jsou zobrazena tak, jak je zveřejnila ERA, bez záruky.",

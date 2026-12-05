@@ -44,6 +44,7 @@
     "route.noPosition": "{name} har ingen placering på spornettet i RINF",
     "route.notConnected": "Ingen rute mellem {from} og {to} (ikke forbundet i RINF-topologien)",
     "route.notContinuous": "Ruten mellem {from} og {to} er ikke sammenhængende",
+    "route.viaUnknown": "Ruten skal passere {codes}, som ikke findes i dataene her, så der vises ingen rute",
     "env.prod": "RINF som offentliggjort af ERA (produktion)",
     "env.uat": "ERA's acceptmiljø (UAT): testindlæsninger og næste version af ontologien, ikke det offentliggjorte register",
     "disclaimer.banner": "Demomiljø: ikke til driftsmæssig brug. RINF-data vises som offentliggjort af ERA, uden garanti.",

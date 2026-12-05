@@ -44,6 +44,7 @@
     "route.noPosition": "{name} nie ma położenia w sieci torów w RINF",
     "route.notConnected": "Brak trasy między {from} a {to} (niepołączone w topologii RINF)",
     "route.notContinuous": "Trasa między {from} a {to} nie jest ciągła",
+    "route.viaUnknown": "Trasa musi przebiegać przez {codes}, którego nie ma w tutejszych danych, dlatego trasa nie jest wyświetlana",
     "env.prod": "RINF w postaci opublikowanej przez ERA (produkcja)",
     "env.uat": "Środowisko akceptacyjne ERA (UAT): testowe przesyłki i następna wersja ontologii, nie opublikowany rejestr",
     "disclaimer.banner": "Środowisko demonstracyjne: nie do użytku eksploatacyjnego. Dane RINF są pokazane tak, jak opublikowała je ERA, bez gwarancji.",

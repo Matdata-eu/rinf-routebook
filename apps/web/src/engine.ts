@@ -173,13 +173,22 @@ export class RouteEngine {
     return { heuristic: prep.heuristic, solved };
   }
 
-  route(from: OperationalPoint, to: OperationalPoint): RouteResult {
-    if (from.id === to.id) throw new Error(t("route.same"));
-    const src = opEndpoint(from), dst = opEndpoint(to);
-    if (src.intervals.length === 0) throw new Error(t("route.noPosition", { name: from.name }));
-    if (dst.intervals.length === 0) throw new Error(t("route.noPosition", { name: to.name }));
-    const route = this.graph.route(src.intervals, dst.intervals, { costModel: this.costModel });
-    if (!route) throw new Error(t("route.notConnected", { from: from.name, to: to.name }));
+  /**
+   * The route from `from` to `to`, through `via` in order when given (e.g. a plan from RINF Routing):
+   * each leg is the shortest one between its two points, and a leg the micro topology does not
+   * connect is an error rather than a detour on another path.
+   */
+  route(from: OperationalPoint, to: OperationalPoint, via: OperationalPoint[] = []): RouteResult {
+    if (from.id === to.id && !via.length) throw new Error(t("route.same"));
+    const stops = [from, ...via, to];
+    const ends = stops.map((op) => opEndpoint(op));
+    stops.forEach((op, i) => {
+      if (ends[i]!.intervals.length === 0) throw new Error(t("route.noPosition", { name: op.name }));
+    });
+    const src = ends[0]!, dst = ends.at(-1)!;
+    const found = this.graph.routeVia(ends.map((e) => e.intervals), { costModel: this.costModel });
+    if ("leg" in found) throw new Error(t("route.notConnected", { from: stops[found.leg]!.name, to: stops[found.leg + 1]!.name }));
+    const { route } = found;
     // the routebook only reports what lies on the tracks the train runs over, so the route must be one movement
     if (this.graph.breaks(route).length) throw new Error(t("route.notContinuous", { from: from.name, to: to.name }));
     const built = buildRoutebook({ index: this.index, route, from, to, endpointModes: { from: src.mode, to: dst.mode } });

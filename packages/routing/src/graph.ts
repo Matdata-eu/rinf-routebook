@@ -29,6 +29,11 @@ export interface Route {
 
 export interface RouteOptions {
   costModel?: CostModel;
+  /**
+   * Only leave the start in this direction (true: towards the element's end, increasing offset):
+   * how a route continues from a via point, where the train arrived going one way and cannot turn.
+   */
+  startForward?: boolean;
 }
 
 type StateKey = string; // `${ne}|${side}`
@@ -167,14 +172,18 @@ export class RoutingGraph {
       const f = cm.factor(s.ne);
       const lo = Math.max(0, Math.min(s.start, s.end));
       const hi = Math.min(len, Math.max(s.start, s.end));
+      const fwd = opts.startForward;
       // target on the same element as the start
       for (const t of targets.get(s.ne) ?? []) {
         const tlo = Math.min(t.start, t.end), thi = Math.max(t.start, t.end);
-        if (tlo >= hi) offer((tlo - hi) * f, tlo - hi, { prev: null, ne: s.ne, enterOffset: hi, targetOffset: tlo });
-        else if (thi <= lo) offer((lo - thi) * f, lo - thi, { prev: null, ne: s.ne, enterOffset: lo, targetOffset: thi });
-        else offer(0, 0, { prev: null, ne: s.ne, enterOffset: Math.max(lo, tlo), targetOffset: Math.max(lo, tlo) });
+        if (tlo >= hi) {
+          if (fwd !== false) offer((tlo - hi) * f, tlo - hi, { prev: null, ne: s.ne, enterOffset: hi, targetOffset: tlo });
+        } else if (thi <= lo) {
+          if (fwd !== true) offer((lo - thi) * f, lo - thi, { prev: null, ne: s.ne, enterOffset: lo, targetOffset: thi });
+        } else offer(0, 0, { prev: null, ne: s.ne, enterOffset: Math.max(lo, tlo), targetOffset: Math.max(lo, tlo) });
       }
       for (const [side, d, startOffset] of [[1, len - hi, hi], [0, lo, lo]] as const) {
+        if (fwd !== undefined && fwd !== (side === 1)) continue;
         const k = key(s.ne, side);
         const c = d * f;
         if (c < (cost.get(k) ?? Infinity)) {
@@ -239,5 +248,49 @@ export class RoutingGraph {
     });
     dist += Math.abs(arrival.targetOffset - arrival.enterOffset);
     return { steps, length: dist, cost: best.cost, costModel: cm.name };
+  }
+
+  /**
+   * A route through `stops` in order (the first is the start, the last the target, each one a set
+   * of intervals such as an operational point's): one leg per pair, each leg leaving where the one
+   * before arrived and in the direction it arrived, so the train never turns at a via point. On
+   * failure, the index of the leg that found no route (0 = from the first stop to the second).
+   */
+  routeVia(stops: TopoInterval[][], opts: RouteOptions = {}): { route: Route } | { leg: number } {
+    let start = stops[0] ?? [];
+    let forward: boolean | undefined;
+    const steps: RouteStep[] = [];
+    let length = 0, cost = 0, model = (opts.costModel ?? lengthCostModel).name;
+    for (let i = 1; i < stops.length; i++) {
+      const leg = this.route(start, stops[i]!, { ...opts, ...(forward !== undefined ? { startForward: forward } : {}) });
+      if (!leg) return { leg: i - 1 };
+      model = leg.costModel;
+      cost += leg.cost;
+      for (const s of leg.steps) {
+        const last = steps.at(-1);
+        // the leg starts where the last one stopped: one step on that element, not two
+        if (last && last.ne === s.ne && Math.abs(last.to - s.from) < 1e-6 && (s.from === s.to || last.from === last.to || last.forward === s.forward)) {
+          const from = last.from;
+          steps[steps.length - 1] = { ...last, to: s.to, forward: from === s.to ? last.forward : s.to > from };
+        } else steps.push({ ...s, startDistance: length });
+        const piece = Math.abs(s.to - s.from);
+        length += piece;
+      }
+      const end = steps.at(-1)!;
+      forward = this.travelsForward(end, steps.at(-2));
+      start = [{ ne: end.ne, start: end.to, end: end.to }];
+    }
+    return { route: { steps, length, cost, costModel: model } };
+  }
+
+  /** The direction a step travels in, also for a step of no length (it entered at an end, or goes on as the step before it). */
+  private travelsForward(step: RouteStep, before?: RouteStep): boolean | undefined {
+    if (step.from !== step.to) return step.to > step.from;
+    const len = this.lengths.get(step.ne) ?? 0;
+    if (before) {
+      if (step.from < 1e-3) return true;
+      if (Math.abs(step.from - len) < 1e-3) return false;
+    }
+    return undefined;
   }
 }

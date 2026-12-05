@@ -44,6 +44,7 @@
     "route.noPosition": "{name} non ha una posizione sulla rete dei binari in RINF",
     "route.notConnected": "Nessun percorso tra {from} e {to} (non collegati nella topologia RINF)",
     "route.notContinuous": "Il percorso tra {from} e {to} non è continuo",
+    "route.viaUnknown": "Il percorso deve passare per {codes}, che non è nei dati qui, quindi non viene mostrato alcun percorso",
     "env.prod": "RINF come pubblicato dall'ERA (produzione)",
     "env.uat": "Ambiente di accettazione dell'ERA (UAT): caricamenti di prova e la prossima versione dell'ontologia, non il registro pubblicato",
     "disclaimer.banner": "Ambiente dimostrativo: non per uso operativo. I dati RINF sono mostrati come pubblicati dall'ERA, senza garanzia.",

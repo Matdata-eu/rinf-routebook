@@ -44,6 +44,7 @@
     "route.noPosition": "{name} helyzete nem szerepel a RINF-ben a vágányhálózaton",
     "route.notConnected": "Nincs útvonal {from}–{to} között (a RINF-topológiában nincsenek összekötve)",
     "route.notContinuous": "A(z) {from}–{to} útvonal nem folytonos",
+    "route.viaUnknown": "Az útvonalnak érintenie kell ezt: {codes}, ami nincs benne az itteni adatokban, ezért nem jelenik meg útvonal",
     "env.prod": "RINF az ERA közzététele szerint (éles)",
     "env.uat": "ERA átvételi környezet (UAT): próbafeltöltések és az ontológia következő verziója, nem a közzétett nyilvántartás",
     "disclaimer.banner": "Bemutató környezet: üzemi használatra nem alkalmas. A RINF-adatok az ERA közzététele szerint jelennek meg, garancia nélkül.",

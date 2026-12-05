@@ -44,6 +44,7 @@
     "route.noPosition": "{name} não tem posição na rede de vias no RINF",
     "route.notConnected": "Não há percurso entre {from} e {to} (não ligados na topologia do RINF)",
     "route.notContinuous": "O percurso entre {from} e {to} não é contínuo",
+    "route.viaUnknown": "A rota tem de passar por {codes}, que não está nos dados aqui, por isso não é mostrada nenhuma rota",
     "env.prod": "RINF tal como publicado pela ERA (produção)",
     "env.uat": "Ambiente de aceitação da ERA (UAT): carregamentos de teste e a próxima versão da ontologia, não o registo publicado",
     "disclaimer.banner": "Ambiente de demonstração: não se destina a uso operacional. Os dados RINF são mostrados tal como publicados pela ERA, sem garantia.",
