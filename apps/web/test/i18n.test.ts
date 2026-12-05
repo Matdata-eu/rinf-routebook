@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { LANGUAGES, detectLang } from "../src/i18n/languages.js";
 import { readFileSync } from "node:fs";
 import { en } from "../src/i18n/en.js";
-import { fmtNumber, setLangForTests, t, tn, tx } from "../src/i18n/index.js";
+import { fmtNumber, richTokens, setLangForTests, t, tn, tx } from "../src/i18n/index.js";
 import { kindLabel, qualityLabel } from "../src/strip.js";
 
 describe("languages", () => {
@@ -55,5 +55,24 @@ describe("languages", () => {
     expect(texts.length).toBeGreaterThan(15);
     expect(attrs.length).toBeGreaterThan(15);
     for (const [key, english] of [...texts, ...attrs]) expect([key, (en as Record<string, string>)[key!]]).toEqual([key, english]);
+  });
+
+  it("splits inline markup from a message without parsing HTML", () => {
+    expect(richTokens("Die Schaltfläche {datasets} zeigt <b>Bereit</b> und <code>x</code> <img src=x onerror=alert(1)>")).toEqual([
+      { text: "Die Schaltfläche " },
+      { slot: "datasets" },
+      { text: " zeigt " },
+      { tag: "b", text: "Bereit" },
+      { text: " und " },
+      { tag: "code", text: "x" },
+      { text: " <img src=x onerror=alert(1)>" },
+    ]);
+  });
+
+  it("keeps the markup of every help message well formed", () => {
+    for (const [key, text] of Object.entries(en).filter(([k]) => k.startsWith("help."))) {
+      const rest = richTokens(text).filter((tok) => "text" in tok && !("tag" in tok)).map((tok) => (tok as { text: string }).text).join("");
+      expect([key, /<\/?(b|code)>/.test(rest)]).toEqual([key, false]);
+    }
   });
 });
