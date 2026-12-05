@@ -104,6 +104,7 @@ a:hover { color: var(--brand-strong); }
 .dc-stripe { height: 14px; margin: 0 calc(-1 * var(--space-6)) var(--space-6); background: repeating-linear-gradient(135deg, var(--on-amber) 0 18px, var(--amber) 18px 36px); }
 .dc-notice h2 { margin: 0 0 var(--space-3); font-size: 28px; line-height: 34px; }
 .dc-notice p { margin: 0 0 var(--space-3); line-height: 26px; color: var(--ink); }
+.dc-notice p.dc-machine { padding-top: var(--space-3); border-top: 1px solid var(--line, currentColor); color: var(--ink-muted); font-size: 14px; line-height: 22px; }
 .dc-accept { margin-top: var(--space-2); background: var(--brand); border-color: var(--brand); color: var(--on-brand); }
 .dc-accept:hover { background: var(--brand-strong); border-color: var(--brand-strong); color: var(--on-brand); }
 .print-stamp { display: none; }
