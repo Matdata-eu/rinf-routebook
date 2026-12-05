@@ -33,7 +33,7 @@ import { renderBrand } from "./brand.js";
 import { loadPlugins, showOverlays } from "./plugins.js";
 import { extendRoutebook, overlayLayers } from "@routebook/core-extensions";
 import { openHelp } from "./help.js";
-import { applyStaticTexts, installLanguagePicker, lang, t, tn } from "./i18n/index.js";
+import { applyStaticTexts, fmtNumber, installLanguagePicker, lang, t, tn } from "./i18n/index.js";
 import { dataBase, describeEnvironment, environmentsOf, pickEnvironment } from "./environment.js";
 import { currentTheme, followSystemTheme, mapColors, onThemeChange, setTheme, themedRasterPaint } from "./theme.js";
 
@@ -743,7 +743,7 @@ async function compute(token: number): Promise<void> {
       driveStart = undefined;
     }
     updateProvenance(result.datasets);
-    setState("routed", `${(result.routebook.length / 1000).toFixed(1)} km, ${result.routebook.items.length} items (${ms} ms)${warning ? `. ${warning}` : ""}`);
+    setState("routed", `${t("status.routed", { km: fmtNumber(result.routebook.length / 1000, 1), items: result.routebook.items.length, ms })}${warning ? `. ${warning}` : ""}`);
   } catch (e) {
     if (token !== computeToken) return;
     result = undefined;
@@ -878,7 +878,7 @@ function drawSchematic(): void {
       const windows = layout.windows ?? [];
       const kept = windows.filter((w) => w.status !== "solved" && w.status !== "time-limit");
       const limited = windows.filter((w) => w.status === "time-limit").length;
-      const km = (w: { from: number; to: number }) => `km ${(Math.max(0, w.from) / 1000).toFixed(1)}`;
+      const km = (w: { from: number; to: number }) => `km ${fmtNumber(Math.max(0, w.from) / 1000, 1)}`;
       if (kept.length)
         show(
           "partial",

@@ -5,7 +5,7 @@ import { documentLinks } from "./documents.js";
 import { fmtNumber, t, tx } from "./i18n/index.js";
 import type { TimetableEntry } from "./timetable.js";
 
-const km = (m: number) => (m / 1000).toFixed(3);
+const km = (m: number) => fmtNumber(m / 1000, 3);
 
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls?: string, text?: string): HTMLElementTagNameMap[K] {
   const e = document.createElement(tag);
@@ -225,12 +225,12 @@ export function renderRoutebook(root: HTMLElement, rb: Routebook, opts: StripOpt
     const gr = el(
       "span",
       "c-grad band",
-      row.gradientChanged && row.gradient !== undefined ? `${row.gradient > 0 ? "+" : ""}${row.gradient.toFixed(1)}` : "",
+      row.gradientChanged && row.gradient !== undefined ? `${row.gradient > 0 ? "+" : ""}${fmtNumber(row.gradient, 1)}` : "",
     );
     gr.style.background = gradientColor(row.gradient);
     li.append(gr);
 
-    li.append(el("span", "c-km", item.km !== undefined ? item.km.toFixed(3) : "–"));
+    li.append(el("span", "c-km", item.km !== undefined ? fmtNumber(item.km, 3) : "–"));
 
     const sym = el("span", "c-sym");
     sym.append(symbol(item.kind, item.data));

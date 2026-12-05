@@ -4,7 +4,7 @@ import type { Routebook, RoutebookItem } from "@routebook/routebook";
 import type { RouteResult } from "./engine.js";
 import type { LngLat } from "./geometry.js";
 import { TrainLayer } from "./train-layer.js";
-import { t, type MessageKey } from "./i18n/index.js";
+import { fmtNumber, t, type MessageKey } from "./i18n/index.js";
 import { mapColors } from "./theme.js";
 import {
   along,
@@ -433,14 +433,14 @@ export class DriveView {
     this.renderCues(cuesAhead(rb, d, 4));
 
     const g = gradientAt(rb, d);
-    this.ui.grad!.textContent = g === undefined ? "" : `${g > 0 ? "↗ +" : g < 0 ? "↘ " : ""}${g.toFixed(1)} ‰`;
+    this.ui.grad!.textContent = g === undefined ? "" : `${g > 0 ? "↗ +" : g < 0 ? "↘ " : ""}${fmtNumber(g, 1)} ‰`;
     this.ui.line!.textContent = lineAt(rb, d) ?? "";
     const tunnel = tunnelAt(rb, d);
     this.ui.tunnel!.hidden = !tunnel;
     this.hud.classList.toggle("in-tunnel", !!tunnel);
     if (tunnel) this.ui.tunnel!.textContent = tunnel.label ? t("drv.inTunnelNamed", { name: tunnel.label }) : t("drv.inTunnel");
 
-    this.ui.pos!.textContent = `${(d / 1000).toFixed(1)} / ${(rb.length / 1000).toFixed(1)} km`;
+    this.ui.pos!.textContent = `${fmtNumber(d / 1000, 1)} / ${fmtNumber(rb.length / 1000, 1)} km`;
     const stop = nextStop(rb, d);
     this.ui.next!.textContent = stop
       ? t("drv.nextStop", { name: stop.item.label ?? t("drv.nextPoint"), distance: formatDistance(stop.ahead), time: formatDuration(runningTime(run.profile, d, stop.item.distance)) })
