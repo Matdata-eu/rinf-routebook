@@ -15,7 +15,7 @@ import { bounds, pointAtDistance, type LngLat } from "./geometry.js";
 import { buildSearchIndex, searchOps, type SearchEntry } from "./search.js";
 import { codeOf, findByCode, loadNetwork, networkFromBundle, opsBounds, opsGeoJson, pickFilter, solsGeoJson, visibleOps, type Network } from "./network.js";
 import { markSelected, renderRoutebook } from "./view.js";
-import { KIND_LABELS } from "./strip.js";
+import { kindLabel } from "./strip.js";
 import { fitZoom, renderSchematic, type SchematicView } from "./schematic.js";
 import type { Schematic } from "@routebook/schematic";
 import { workerSolver } from "./solver-client.js";
@@ -1120,7 +1120,7 @@ function buildFilters(): void {
       drawRoutebook();
       drawSchematic();
     });
-    label.append(cb, document.createTextNode(` ${KIND_LABELS[kind] ?? kind}`));
+    label.append(cb, document.createTextNode(` ${kindLabel(kind)}`));
     box.append(label);
   }
 }

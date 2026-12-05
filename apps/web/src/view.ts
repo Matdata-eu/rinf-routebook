@@ -1,7 +1,8 @@
 import { D2_GROUP_LABELS, D2_STATE_LABELS, PARAM_STATE_LABELS, RINF_GAPS, SERVICING_LABELS, d2Contents, platformText, tunnelDetailsText, type D2Group, type ParamState, type Routebook } from "@routebook/routebook";
-import { KIND_LABELS, QUALITY_LABELS, gradientColor, speedColor, stripRows } from "./strip.js";
+import { gradientColor, kindLabel, qualityLabel, speedColor, stripRows } from "./strip.js";
 import { routeCoverage } from "./line-strip-model.js";
 import { documentLinks } from "./documents.js";
+import { fmtNumber, t, tx } from "./i18n/index.js";
 import type { TimetableEntry } from "./timetable.js";
 
 const km = (m: number) => (m / 1000).toFixed(3);
@@ -48,10 +49,10 @@ function symbol(kind: string, data?: Record<string, unknown>): SVGSVGElement | H
 /** What a separation asks of the driver: its length, open the breaker, lower the pantograph. */
 export function separationNotes(data: Record<string, unknown> | undefined): string[] {
   const out: string[] = [];
-  if (typeof data?.length === "number") out.push(`${data.length} m`);
-  if (data?.switchOffBreaker === true) out.push("switch off the main breaker");
-  if (data?.pantographLowered === true) out.push("lower the pantograph");
-  if (data?.changeSupplySystem === true) out.push("supply system changes");
+  if (typeof data?.length === "number") out.push(t("sep.length", { m: fmtNumber(data.length) }));
+  if (data?.switchOffBreaker === true) out.push(t("sep.breaker"));
+  if (data?.pantographLowered === true) out.push(t("sep.pantograph"));
+  if (data?.changeSupplySystem === true) out.push(t("sep.supply"));
   return out;
 }
 
@@ -64,10 +65,16 @@ export interface StripOptions {
 }
 
 /** The time on a timetable row: "a 08:15 d 08:16" at a stop, the passing time otherwise. */
-export function timeLabel(t: TimetableEntry, text: (ms: number | undefined) => string): string {
-  if (!t.stop) return text(t.pass);
-  return [t.arrival !== undefined ? `arr ${text(t.arrival)}` : "", t.departure !== undefined ? `dep ${text(t.departure)}` : ""].filter(Boolean).join(" · ");
+export function timeLabel(entry: TimetableEntry, text: (ms: number | undefined) => string): string {
+  if (!entry.stop) return text(entry.pass);
+  return [
+    entry.arrival !== undefined ? t("rb.arrival", { time: text(entry.arrival) }) : "",
+    entry.departure !== undefined ? t("rb.departure", { time: text(entry.departure) }) : "",
+  ]
+    .filter(Boolean)
+    .join(" · ");
 }
+
 
 const COVERAGE_STATES: ParamState[] = ["value", "notApplicable", "notYetAvailable", "notPublished", "noTrack"];
 
@@ -77,11 +84,11 @@ function coverageBox(rb: Routebook): HTMLDetailsElement {
   const rows = routeCoverage(rb);
   // declared: a value or "not applicable" on (nearly) all of the route; short stretches off the RINF tracks don't count against it
   const known = rows.filter((r) => r.shares.value + r.shares.notApplicable >= 0.95).length;
-  box.append(el("summary", undefined, `Section parameters on this route: ${known} of ${rows.length} declared`));
+  box.append(el("summary", undefined, t("cov.summary", { known, total: rows.length })));
   const legend = el("div", "cov-legend");
   for (const st of COVERAGE_STATES) {
     const s = el("span");
-    s.append(el("i", `cov-sw st-${st}`), document.createTextNode(PARAM_STATE_LABELS[st]));
+    s.append(el("i", `cov-sw st-${st}`), document.createTextNode(tx(PARAM_STATE_LABELS[st])));
     legend.append(s);
   }
   const table = el("div", "cov-rows");
@@ -96,13 +103,13 @@ function coverageBox(rb: Routebook): HTMLDetailsElement {
       const seg = el("i", `st-${st}`);
       seg.style.width = `${share * 100}%`;
       bar.append(seg);
-      parts.push(`${PARAM_STATE_LABELS[st]} ${Math.round(share * 100)}%`);
+      parts.push(`${tx(PARAM_STATE_LABELS[st])} ${Math.round(share * 100)}%`);
     }
     bar.title = parts.join(", ");
     row.append(bar, el("span", "cov-pct", `${Math.round((r.shares.value + r.shares.notApplicable) * 100)}%`));
     table.append(row);
   }
-  box.append(legend, table, el("p", "cov-note", "Share of the route length. Not applicable and not yet available are declared by the infrastructure manager in RINF; not published means RINF says nothing. Open the Strip view and click a section for the details."));
+  box.append(legend, table, el("p", "cov-note", t("cov.note")));
   return box;
 }
 
@@ -114,39 +121,39 @@ export function d2Box(rb: Pick<Routebook, "items" | "stretches" | "length">): HT
   const box = el("details", "rb-d2");
   const rows = d2Contents(rb);
   const covered = rows.filter((r) => r.state === "shown" || r.state === "none").length;
-  box.append(el("summary", undefined, `Route book contents (TSI OPE D2): ${covered} of ${rows.length} covered`));
+  box.append(el("summary", undefined, t("d2.summary", { covered, total: rows.length })));
   const gapReason = new Map(RINF_GAPS.map((g) => [g.field, g.reason]));
   const groups = new Map<D2Group, typeof rows>();
   for (const r of rows) groups.set(r.group, [...(groups.get(r.group) ?? []), r]);
   for (const [group, items] of groups) {
-    box.append(el("h4", "d2-group", D2_GROUP_LABELS[group]));
+    box.append(el("h4", "d2-group", tx(D2_GROUP_LABELS[group])));
     const list = el("ul", "d2-rows");
     for (const r of items) {
       const li = el("li", `d2-row d2-${r.state}`);
       li.dataset.d2 = r.id;
       const text = el("span", "d2-text");
-      text.append(el("span", "d2-id", r.id), document.createTextNode(` ${r.title}`));
+      text.append(el("span", "d2-id", r.id), document.createTextNode(` ${tx(r.title)}`));
       const notes: string[] = [];
       if (r.shares) {
         notes.push(
           (Object.keys(r.shares) as ParamState[])
             .filter((st) => r.shares![st] >= 0.0005)
-            .map((st) => `${PARAM_STATE_LABELS[st]} ${Math.round(r.shares![st] * 100)}%`)
+            .map((st) => `${tx(PARAM_STATE_LABELS[st])} ${Math.round(r.shares![st] * 100)}%`)
             .join(", "),
         );
       }
-      if (r.state === "later" && r.source.type === "later") notes.push("RINF has it; Routebook will show it in a later version");
-      if (r.state === "later" && r.source.type !== "later") notes.push("This dataset was fetched before Routebook read section parameters");
-      if (r.source.type === "gap") notes.push(gapReason.get(r.source.field) ?? "");
-      if (r.note) notes.push(r.note);
+      if (r.state === "later" && r.source.type === "later") notes.push(t("d2.later"));
+      if (r.state === "later" && r.source.type !== "later") notes.push(t("d2.oldBundle"));
+      if (r.source.type === "gap") notes.push(tx(gapReason.get(r.source.field) ?? ""));
+      if (r.note) notes.push(tx(r.note));
       const kept = notes.filter(Boolean);
       if (kept.length) text.append(el("small", undefined, kept.join(" · ")));
-      li.append(text, el("span", `d2-state d2-st-${r.state}`, D2_STATE_LABELS[r.state]));
+      li.append(text, el("span", `d2-state d2-st-${r.state}`, tx(D2_STATE_LABELS[r.state])));
       list.append(li);
     }
     box.append(list);
   }
-  box.append(el("p", "cov-note", "Appendix D2 of the TSI OPE (Reg. (EU) 2019/773) lists what the infrastructure manager provides for the route book. Not applicable and not yet available are declared by the IM in RINF; not published means RINF says nothing. None on this route means Routebook reads it and RINF lists none here."));
+  box.append(el("p", "cov-note", t("d2.note")));
   return box;
 }
 
@@ -159,38 +166,43 @@ export function renderRoutebook(root: HTMLElement, rb: Routebook, opts: StripOpt
   const sub = el(
     "p",
     "rb-sub",
-    `${(rb.length / 1000).toFixed(1)} km · ${rb.items.length} items · start: OP ${rb.endpointModes.from === "point" ? "centre" : "area edge"}, end: OP ${rb.endpointModes.to === "point" ? "centre" : "area edge"}`,
+    t("rb.sub", {
+      km: fmtNumber(rb.length / 1000, 1),
+      items: rb.items.length,
+      from: t(rb.endpointModes.from === "point" ? "rb.endpoint.point" : "rb.endpoint.area"),
+      to: t(rb.endpointModes.to === "point" ? "rb.endpoint.point" : "rb.endpoint.area"),
+    }),
   );
-  const printBtn = el("button", "btn", "Print / PDF");
+  const printBtn = el("button", "btn", t("rb.print"));
   printBtn.type = "button";
   printBtn.addEventListener("click", () => window.print());
   head.append(title, sub, printBtn);
 
   const gaps = el("details", "rb-gaps");
   gaps.open = false;
-  gaps.append(el("summary", undefined, `Not available in RINF (${rb.gaps.length}) — shown as placeholders`));
+  gaps.append(el("summary", undefined, t("rb.gaps", { count: rb.gaps.length })));
   const gl = el("ul");
   for (const g of rb.gaps) {
     const li = el("li");
-    li.append(el("strong", undefined, g.field), document.createTextNode(`: ${g.reason}`));
+    li.append(el("strong", undefined, g.field), document.createTextNode(`: ${tx(g.reason)}`));
     gl.append(li);
   }
   gaps.append(gl);
 
   const legend = el("div", "rb-legend");
-  for (const [q, l] of Object.entries(QUALITY_LABELS)) {
+  for (const q of ["rinf", "derived", "approximate", "missing"] as const) {
+    const l = qualityLabel(q);
     const entry = el("span");
     entry.append(el("span", `q q-${q}`, l.short), document.createTextNode(l.title));
     legend.append(entry);
   }
 
   const strip = el("ol", "rb-strip");
-  strip.setAttribute("aria-label", "Routebook");
+  strip.setAttribute("aria-label", t("rb.aria"));
   const cols = el("li", "rb-row rb-cols");
   cols.setAttribute("aria-hidden", "true");
-  for (const [c, t] of [["c-dist", "km"], ["c-speed", "km/h"], ["c-grad", "‰"], ["c-km", "Line km"], ["c-sym", ""], ["c-label", "Item"], ["c-q", "Q"]]) {
-    cols.append(el("span", c, t));
-  }
+  const colTexts = [["c-dist", t("rb.col.km")], ["c-speed", t("rb.col.speed")], ["c-grad", t("rb.col.gradient")], ["c-km", t("rb.col.lineKm")], ["c-sym", ""], ["c-label", t("rb.col.item")], ["c-q", t("rb.col.quality")]];
+  for (const [c, text] of colTexts) cols.append(el("span", c, text));
   strip.append(cols);
 
   const timesByIndex = new Map((opts.times ?? []).map((t) => [t.index, t]));
@@ -222,42 +234,43 @@ export function renderRoutebook(root: HTMLElement, rb: Routebook, opts: StripOpt
 
     const sym = el("span", "c-sym");
     sym.append(symbol(item.kind, item.data));
-    sym.title = KIND_LABELS[item.kind] ?? item.kind;
+    sym.title = kindLabel(item.kind);
     li.append(sym);
 
     const label = el("span", "c-label");
-    const lbl = el("span", "lbl", item.label ?? KIND_LABELS[item.kind] ?? item.kind);
+    const lbl = el("span", "lbl", item.label ?? kindLabel(item.kind));
     // names as the IM publishes them: their language for screen readers, and no browser translation
     if (typeof item.data?.nameLang === "string") lbl.lang = item.data.nameLang;
     if (item.kind === "origin" || item.kind === "op" || item.kind === "destination") lbl.translate = false;
     label.append(lbl);
     const extra: string[] = [];
     if (item.kind === "signal" && item.data?.signalType) extra.push(String(item.data.signalType));
-    if (item.kind === "signal" && typeof item.data?.dangerPoint === "number") extra.push(`danger point ${Math.round(item.data.dangerPoint as number)} m`);
-    if (Array.isArray(item.data?.platforms)) extra.push(`Platforms: ${(item.data.platforms as Parameters<typeof platformText>[0][]).map(platformText).join("; ")}`);
-    if (Array.isArray(item.data?.servicing)) extra.push(`Servicing: ${(item.data.servicing as Array<keyof typeof SERVICING_LABELS>).map((s) => SERVICING_LABELS[s]).join(", ")}`);
+    if (item.kind === "signal" && typeof item.data?.dangerPoint === "number") extra.push(t("rb.dangerPoint", { m: fmtNumber(Math.round(item.data.dangerPoint as number)) }));
+    if (Array.isArray(item.data?.platforms)) extra.push(t("rb.platforms", { list: (item.data.platforms as Parameters<typeof platformText>[0][]).map(platformText).join("; ") }));
+    if (Array.isArray(item.data?.servicing)) extra.push(t("rb.servicing", { list: (item.data.servicing as Array<keyof typeof SERVICING_LABELS>).map((s) => tx(SERVICING_LABELS[s])).join(", ") }));
     if (item.kind === "tunnel" && item.data?.boundary) extra.push(String(item.data.boundary));
-    if (item.kind === "tunnel" && typeof item.data?.length === "number") extra.push(`${Math.round(item.data.length as number)} m`);
+    if (item.kind === "tunnel" && typeof item.data?.length === "number") extra.push(t("sep.length", { m: fmtNumber(Math.round(item.data.length as number)) }));
     const tunnelDetails = item.kind === "tunnel" ? (item.data?.details as Record<string, string> | undefined) : undefined;
     if (tunnelDetails && item.data?.boundary !== "exit") {
       const text = tunnelDetailsText(tunnelDetails);
       if (text) extra.push(text);
     }
-    if (item.kind === "op" && item.data?.reference === "area-entry") extra.push("area entry");
+    if (item.kind === "op" && item.data?.reference === "area-entry") extra.push(t("rb.areaEntry"));
     if (item.kind === "missing") {
       const state = item.data?.state as ParamState | undefined;
-      extra.push(state && state !== "notPublished" ? `${PARAM_STATE_LABELS[state]} (declared in RINF)` : item.note ?? "no data in RINF");
+      extra.push(state && state !== "notPublished" ? t("rb.declared", { state: tx(PARAM_STATE_LABELS[state]) }) : item.note ? tx(item.note) : t("rb.noData"));
     }
-    if (item.kind === "border") extra.push("border link derived by Routebook");
+    if (item.kind === "border") extra.push(t("rb.borderDerived"));
     if (item.kind === "separation") extra.push(...separationNotes(item.data));
     if (extra.length) label.append(el("small", undefined, extra.join(" · ")));
     if (tunnelDetails?.doc && item.data?.boundary !== "exit") label.append(documentLinks(tunnelDetails.doc));
-    const t = timesByIndex.get(row.index);
-    if (t) label.append(el("span", `rb-time${t.stop ? " stop" : ""}`, timeLabel(t, opts.timeText ?? String)));
+    const time = timesByIndex.get(row.index);
+    if (time) label.append(el("span", `rb-time${time.stop ? " stop" : ""}`, timeLabel(time, opts.timeText ?? String)));
     li.append(label);
 
-    const q = el("span", `c-q q q-${item.quality}`, QUALITY_LABELS[item.quality].short);
-    q.title = QUALITY_LABELS[item.quality].title + (item.note ? ` — ${item.note}` : "");
+    const quality = qualityLabel(item.quality);
+    const q = el("span", `c-q q q-${item.quality}`, quality.short);
+    q.title = quality.title + (item.note ? ` — ${tx(item.note)}` : "");
     li.append(q);
 
     li.addEventListener("click", () => opts.onSelect(row.index));
