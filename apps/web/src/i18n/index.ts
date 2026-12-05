@@ -28,6 +28,19 @@ export function t(key: MessageKey, vars: Record<string, string | number> = {}): 
   return text.replace(/\{(\w+)\}/g, (m, k: string) => (vars[k] !== undefined ? String(vars[k]) : m));
 }
 
+/**
+ * Text that comes from data or from the shared packages (parameter names, states, D2 element
+ * titles, item kinds): translated by its English text, under the key "=<English text>", else as is.
+ */
+export function tx(english: string): string {
+  return catalogue[`=${english}` as MessageKey] ?? english;
+}
+
+/** Numbers in the user's language (decimal comma where it is used). */
+export function fmtNumber(n: number, digits = 0): string {
+  return n.toLocaleString(current, { minimumFractionDigits: digits, maximumFractionDigits: digits });
+}
+
 /** Remember a new language and reload the page in it (?lang= in the URL, so a shared link keeps it). */
 export function switchLang(next: string): void {
   if (!isLang(next) || next === current) return;
