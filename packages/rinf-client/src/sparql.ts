@@ -7,7 +7,7 @@ export type Row = Record<string, string | undefined>;
 
 interface SparqlJson {
   head: { vars: string[] };
-  results: { bindings: Array<Record<string, { type: string; value: string }>> };
+  results: { bindings: Array<Record<string, { type: string; value: string; "xml:lang"?: string }>> };
 }
 
 export interface SparqlClientOptions {
@@ -62,7 +62,11 @@ export class SparqlClient {
     const json = (await res.json()) as SparqlJson;
     return json.results.bindings.map((b) => {
       const row: Row = {};
-      for (const [k, v] of Object.entries(b)) row[k] = v.value;
+      for (const [k, v] of Object.entries(b)) {
+        row[k] = v.value;
+        // the language tag of a literal, as <name>Lang (e.g. nameLang = "nb")
+        if (v["xml:lang"]) row[`${k}Lang`] = v["xml:lang"].toLowerCase();
+      }
       return row;
     });
   }

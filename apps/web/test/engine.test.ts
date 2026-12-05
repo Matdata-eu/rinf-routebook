@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import type { Snapshot } from "@routebook/rinf-client";
 import type { BorderLink } from "@routebook/rinf-client/network-index";
-import { RouteEngine, mergeBundles } from "../src/engine.js";
+import { toWebBundle } from "@routebook/rinf-client/compact";
+import { RouteEngine, loadBundle, mergeBundles } from "../src/engine.js";
 
 /** One element of 1000 m from (lon0, 60) eastwards, with a station at its origin and a border point at its end. */
 function snapshot(country: string, imName: string, ne: string, lon0: number, station: string, border: string): Snapshot {
@@ -55,5 +56,36 @@ describe("routing across datasets", () => {
   it("cannot route across without the border link", () => {
     const { bundle, networks } = mergeBundles([{ id: "nor", bundle: { snapshot: nor } }, { id: "swe", bundle: { snapshot: swe } }], []);
     expect(() => new RouteEngine(bundle.snapshot, { networks }).route(nor.ops[0]!, swe.ops[0]!)).toThrow(/No route/);
+  });
+});
+
+describe("loading a bundle", () => {
+  /** A fetch serving the given parts, and the URLs asked for. */
+  function server(parts: Record<string, unknown>) {
+    const asked: string[] = [];
+    const fetchImpl = (async (url: string) => {
+      asked.push(url);
+      const name = url.split("/").pop()!.replace(/\.json$/, "");
+      return name in parts ? new Response(JSON.stringify(parts[name])) : new Response("", { status: 404 });
+    }) as typeof fetch;
+    return { asked, fetchImpl };
+  }
+  const base = snapshot("NOR", "Bane NOR", "ne-nor", 10, "NOOSL", "EU1");
+
+  it("asks only for the optional parts its meta lists, so older bundles cause no 404", async () => {
+    const { asked, fetchImpl } = server(toWebBundle(base));
+    await loadBundle("/data/web/nor", fetchImpl, "de");
+    expect(asked).not.toContain("/data/web/nor/labels.json");
+  });
+
+  it("loads the code list labels when the bundle has them", async () => {
+    const AC = "http://data.europa.eu/949/concepts/energy-supply-systems/AC20";
+    const withLabels: Snapshot = { ...base, tracks: [{ ...base.tracks[0]!, params: { energySupply: "AC 15 kV" }, paramConcepts: { energySupply: [AC] } }], labels: [[AC, { en: "AC 15 kV", de: "Wechselstrom 15 kV" }]] };
+    const parts = toWebBundle(withLabels);
+    expect((parts.meta as { optionalParts?: string[] }).optionalParts).toEqual(["labels"]);
+    const { asked, fetchImpl } = server(parts);
+    const bundle = await loadBundle("/data/web/nor", fetchImpl, "de");
+    expect(asked).toContain("/data/web/nor/labels.json");
+    expect(bundle.snapshot.tracks[0]!.params!.energySupply).toBe("Wechselstrom 15 kV");
   });
 });

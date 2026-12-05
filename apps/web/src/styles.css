@@ -682,3 +682,9 @@ body:not([data-env="prod"]) .env select { color: var(--amber-ink); background-co
 body.offline .status::after { content: " · Offline: routes and maps you opened before"; color: var(--amber-ink); }
 .rb-docs { display: flex; flex-wrap: wrap; gap: 2px var(--space-2); }
 .rb-docs a { overflow-wrap: anywhere; }
+/* language picker: styled like the environment switch */
+.lang-pick { display: inline-flex; margin-bottom: 28px; }
+.lang-pick select { min-height: 34px; max-width: 10em; padding: 0 var(--space-3); font: inherit; font-size: 14px; color: var(--ink-muted); background-color: var(--surface-raised); border: 1px solid var(--line-strong); border-radius: var(--radius-pill); cursor: pointer; }
+.lang-pick select:hover { color: var(--ink); }
+@media (max-width: 760px) { .lang-pick { margin-bottom: 0; } }
+@media (pointer: coarse) { .lang-pick select { min-height: 44px; } }

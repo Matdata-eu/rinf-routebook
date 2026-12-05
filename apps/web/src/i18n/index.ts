@@ -1,0 +1,62 @@
+import { en, type Catalogue, type MessageKey } from "./en.js";
+import { LANGUAGES, LANG_STORAGE_KEY, detectLang, isLang, type Lang } from "./languages.js";
+
+export { LANGUAGES, detectLang, isLang, type Lang, type MessageKey };
+
+const storage = (): Storage | undefined => {
+  try {
+    return typeof localStorage === "undefined" ? undefined : localStorage;
+  } catch {
+    return undefined;
+  }
+};
+
+let current: Lang = typeof location === "undefined" ? "en" : detectLang(location.search, storage()?.getItem(LANG_STORAGE_KEY) ?? null, typeof navigator === "undefined" ? [] : navigator.languages ?? [navigator.language]);
+let catalogue: Catalogue = {};
+
+/** The language the app shows (and the one RINF labels are picked in). */
+export const lang = (): Lang => current;
+
+/** Install a catalogue for the current language (English needs none). */
+export function useCatalogue(c: Catalogue): void {
+  catalogue = c;
+}
+
+/** A message in the current language, English where it has no translation; {name} placeholders are filled from vars. */
+export function t(key: MessageKey, vars: Record<string, string | number> = {}): string {
+  const text = catalogue[key] ?? en[key];
+  return text.replace(/\{(\w+)\}/g, (m, k: string) => (vars[k] !== undefined ? String(vars[k]) : m));
+}
+
+/** Remember a new language and reload the page in it (?lang= in the URL, so a shared link keeps it). */
+export function switchLang(next: string): void {
+  if (!isLang(next) || next === current) return;
+  storage()?.setItem(LANG_STORAGE_KEY, next);
+  const url = new URL(location.href);
+  url.searchParams.set("lang", next);
+  location.assign(url.toString());
+}
+
+/** The language picker in the header: a select with each language in its own name. */
+export function installLanguagePicker(select: HTMLSelectElement): void {
+  document.documentElement.lang = current;
+  select.replaceChildren(
+    ...LANGUAGES.map((l) => {
+      const o = document.createElement("option");
+      o.value = l.code;
+      o.lang = l.code;
+      o.textContent = l.name;
+      o.selected = l.code === current;
+      return o;
+    }),
+  );
+  select.setAttribute("aria-label", t("lang.label"));
+  select.title = `${t("lang.title")}. ${t("lang.dataNote")}`;
+  select.addEventListener("change", () => switchLang(select.value));
+}
+
+/** For tests: set the language without a reload. */
+export function setLangForTests(l: Lang, c: Catalogue = {}): void {
+  current = l;
+  catalogue = c;
+}
