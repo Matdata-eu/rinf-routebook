@@ -170,7 +170,11 @@ export interface Tunnel {
   end: TopoPosition & Partial<KmPosition>;
   /** Elements covered by the tunnel (all tracks), from its era:NetAreaReference. */
   areas: TopoInterval[];
+  /** Safety details (TSI OPE D2 3.2.3), as for section parameters: yes/no as "Yes"/"No", documents as "name <url>". */
+  details?: Partial<Record<TunnelDetail, string>>;
 }
+
+export type TunnelDetail = "walkway" | "evacuationPoints" | "emergencyPlan" | "fireCategory" | "nationalFireCategory" | "doc";
 
 export interface SnapshotMeta {
   endpoint: string;

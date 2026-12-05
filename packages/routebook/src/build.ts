@@ -129,12 +129,18 @@ export class RoutebookIndex {
         }
       }
     }
-    const serviced = data.tracks.filter((t) => t.servicing?.length);
-    if (serviced.length) {
+    // serviced tracks by parent and by element, so each OP looks up only its own
+    const servicedByParent = new Map<string, Track[]>(), servicedByNe = new Map<string, Track[]>();
+    for (const t of data.tracks) {
+      if (!t.servicing?.length) continue;
+      for (const p of t.partOf) servicedByParent.set(p, [...(servicedByParent.get(p) ?? []), t]);
+      for (const ne of t.elements) servicedByNe.set(ne, [...(servicedByNe.get(ne) ?? []), t]);
+    }
+    if (servicedByParent.size || servicedByNe.size) {
       for (const op of data.ops) {
-        const area = new Set([...op.areas.map((a) => a.ne), ...op.points.map((p) => p.ne)]);
         const found = new Set<Servicing>();
-        for (const t of serviced) if (t.partOf.includes(op.id) || t.elements.some((ne) => area.has(ne))) for (const s of t.servicing!) found.add(s);
+        const tracks = [...(servicedByParent.get(op.id) ?? []), ...[...op.areas.map((a) => a.ne), ...op.points.map((p) => p.ne)].flatMap((ne) => servicedByNe.get(ne) ?? [])];
+        for (const t of tracks) for (const s of t.servicing!) found.add(s);
         if (found.size) this.servicingOfOp.set(op.id, [...found]);
       }
     }
@@ -203,7 +209,7 @@ export function buildRoutebook({ index, route, from, to, endpointModes }: BuildR
         label: tunnel.label ?? tunnel.ident ?? "tunnel",
         quality: "derived",
         source: tunnel.id,
-        data: { ident: tunnel.ident, length: tunnel.length, rinfEnd: end },
+        data: { ident: tunnel.ident, length: tunnel.length, rinfEnd: end, ...(tunnel.details ? { details: tunnel.details } : {}) },
       });
     }
     for (const ref of index.platformsByNe.get(step.ne) ?? []) {
@@ -245,7 +251,7 @@ export function buildRoutebook({ index, route, from, to, endpointModes }: BuildR
 
   for (const { tunnel, min, max } of tunnelCover.values()) {
     const base = { kind: "tunnel" as const, label: tunnel.label ?? tunnel.ident ?? "tunnel", quality: "derived" as const, source: tunnel.id };
-    const data = { ident: tunnel.ident, length: tunnel.length };
+    const data = { ident: tunnel.ident, length: tunnel.length, ...(tunnel.details ? { details: tunnel.details } : {}) };
     // a boundary at the very start/end of the route means the route starts/ends inside the tunnel
     if (min > 1) push(undefined, { ...base, distance: min, data: { ...data, boundary: "enter" } });
     if (max < route.length - 1) push(undefined, { ...base, distance: max, data: { ...data, boundary: "exit" } });

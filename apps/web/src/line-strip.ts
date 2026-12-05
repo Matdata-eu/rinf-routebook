@@ -1,4 +1,5 @@
-import type { Routebook, RoutebookItem, Stretch } from "@routebook/routebook";
+import { PARAM_INFO, type Routebook, type RoutebookItem, type Stretch } from "@routebook/routebook";
+import { documentLinks } from "./documents.js";
 import { DEFAULT_TRAIN, TrainSim, speedProfile } from "./drive.js";
 import { gradientColor } from "./strip.js";
 import { separationNotes } from "./view.js";
@@ -570,7 +571,8 @@ export class LineStrip {
       const th = el("th", undefined, row.label);
       if (row.rinf) th.title = `RINF ${row.rinf}`;
       const td = el("td");
-      if (row.state === "value") td.textContent = row.value ?? "";
+      if (row.state === "value" && PARAM_INFO.get(row.key)?.doc) td.append(documentLinks(row.value ?? ""));
+      else if (row.state === "value") td.textContent = row.value ?? "";
       else {
         const chip = el("span", `ls-chip chip-${row.state}`);
         chip.append(el("i", `ls-sw st-${row.state}`), document.createTextNode(STATE_LABELS[row.state]));

@@ -48,7 +48,21 @@ describe("section parameters", () => {
     { track: "t2", installation: `${ERA}hasRefuelling` },
     { track: "t2", installation: `${ERA}somethingElse` },
   ];
-  r.trackParams.push({ track: "t1", key: "imCode", v: "0076" });
+  r.trackParams.push(
+    { track: "t1", key: "imCode", v: "0076" },
+    { track: "t2", key: "switchRadioDoc", v: "https://rinf.example/api/v1/document/9/download", docName: "Radio%20switch%20B.pdf" },
+    { track: "t2", key: "switchRadioDoc", v: "https://rinf.example/api/v1/document/8/download", docName: "A.pdf" },
+    { track: "t2", key: "linesideDistance.frequency", v: "1000" },
+    { track: "t2", key: "linesideDistance.appearance", v: `${ERA}concepts/lineside-distance-indication-appearance/01`, label: "Kilometre post" },
+    { track: "t2", key: "rbc", v: "4194324, +47 123" },
+  );
+  r.tunnels = [{ t: "tu1", neS: "A", offS: "0", neE: "A", offE: "100" }];
+  r.tunnelDetails = [
+    { t: "tu1", key: "walkway", v: "true" },
+    { t: "tu1", key: "fireCategory", v: `${ERA}concepts/rolling-stock-fire/A`, label: "Category A" },
+    { t: "tu1", key: "doc", v: "https://rinf.example/d/1", docName: "Tunnel%20plan.pdf" },
+    { t: "nope", key: "walkway", v: "true" },
+  ];
   const s = assembleSnapshot(r, meta);
   const [t1, t2] = s.tracks;
 
@@ -61,7 +75,12 @@ describe("section parameters", () => {
       imCode: "0076",
     });
     // no label: the code at the end of the concept IRI
-    expect(t2!.params).toEqual({ gauge: "30", bigMetalMass: "Present", trainIntegrity: "Not required", atoGrade: "GoA2", operationalRegime: "Double track" });
+    expect(t2!.params).toEqual({
+      gauge: "30", bigMetalMass: "Present", trainIntegrity: "Not required", atoGrade: "GoA2", operationalRegime: "Double track",
+      switchRadioDoc: "A.pdf <https://rinf.example/api/v1/document/8/download>\nRadio switch B.pdf <https://rinf.example/api/v1/document/9/download>",
+      linesideDistance: "every 1000 m, Kilometre post",
+      rbc: "4194324, +47 123",
+    });
   });
 
   it("maps not applicable / not yet available statements to the parameters they cover", () => {
@@ -83,6 +102,10 @@ describe("section parameters", () => {
   it("reads the servicing installations stated as present", () => {
     expect(t2!.servicing).toEqual(["refuelling", "toiletDischarge"]);
     expect(t1!.servicing).toBeUndefined();
+  });
+
+  it("reads the tunnels' safety details", () => {
+    expect(s.tunnels[0]!.details).toEqual({ walkway: "Yes", fireCategory: "Category A", doc: "Tunnel plan.pdf <https://rinf.example/d/1>" });
   });
 
   it("words the raised pantographs requirement", () => {

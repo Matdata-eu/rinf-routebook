@@ -1,6 +1,7 @@
-import { D2_GROUP_LABELS, D2_STATE_LABELS, PARAM_STATE_LABELS, RINF_GAPS, SERVICING_LABELS, d2Contents, platformText, type D2Group, type ParamState, type Routebook } from "@routebook/routebook";
+import { D2_GROUP_LABELS, D2_STATE_LABELS, PARAM_STATE_LABELS, RINF_GAPS, SERVICING_LABELS, d2Contents, platformText, tunnelDetailsText, type D2Group, type ParamState, type Routebook } from "@routebook/routebook";
 import { KIND_LABELS, QUALITY_LABELS, gradientColor, speedColor, stripRows } from "./strip.js";
 import { routeCoverage } from "./line-strip-model.js";
+import { documentLinks } from "./documents.js";
 import type { TimetableEntry } from "./timetable.js";
 
 const km = (m: number) => (m / 1000).toFixed(3);
@@ -237,6 +238,11 @@ export function renderRoutebook(root: HTMLElement, rb: Routebook, opts: StripOpt
     if (Array.isArray(item.data?.servicing)) extra.push(`Servicing: ${(item.data.servicing as Array<keyof typeof SERVICING_LABELS>).map((s) => SERVICING_LABELS[s]).join(", ")}`);
     if (item.kind === "tunnel" && item.data?.boundary) extra.push(String(item.data.boundary));
     if (item.kind === "tunnel" && typeof item.data?.length === "number") extra.push(`${Math.round(item.data.length as number)} m`);
+    const tunnelDetails = item.kind === "tunnel" ? (item.data?.details as Record<string, string> | undefined) : undefined;
+    if (tunnelDetails && item.data?.boundary !== "exit") {
+      const text = tunnelDetailsText(tunnelDetails);
+      if (text) extra.push(text);
+    }
     if (item.kind === "op" && item.data?.reference === "area-entry") extra.push("area entry");
     if (item.kind === "missing") {
       const state = item.data?.state as ParamState | undefined;
@@ -245,6 +251,7 @@ export function renderRoutebook(root: HTMLElement, rb: Routebook, opts: StripOpt
     if (item.kind === "border") extra.push("border link derived by Routebook");
     if (item.kind === "separation") extra.push(...separationNotes(item.data));
     if (extra.length) label.append(el("small", undefined, extra.join(" · ")));
+    if (tunnelDetails?.doc && item.data?.boundary !== "exit") label.append(documentLinks(tunnelDetails.doc));
     const t = timesByIndex.get(row.index);
     if (t) label.append(el("span", `rb-time${t.stop ? " stop" : ""}`, timeLabel(t, opts.timeText ?? String)));
     li.append(label);
