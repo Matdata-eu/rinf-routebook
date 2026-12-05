@@ -4,25 +4,12 @@ import { scan, scanDir } from "./i18n-scan.js";
 
 const SRC = fileURLToPath(new URL("../src", import.meta.url));
 
-/**
- * Files whose texts have not moved into the message catalogue yet (rinf-routebook#19).
- * This list may only shrink: take a file off once its texts go through t() or tx().
- */
-const NOT_YET = new Set([
-  "help.ts",
-]);
-
 describe("UI texts", () => {
   const hits = scanDir(SRC, (rel) => rel.startsWith("i18n/") || rel.endsWith(".d.ts"));
 
   it("go through the message catalogue", () => {
-    const left = hits.filter((h) => !NOT_YET.has(h.file)).map((h) => `${h.file}:${h.line} ${h.text}`);
+    const left = hits.map((h) => `${h.file}:${h.line} ${h.text}`);
     expect(left).toEqual([]);
-  });
-
-  it("are still left in every file on the not-yet list", () => {
-    const files = new Set(hits.map((h) => h.file));
-    expect([...NOT_YET].filter((f) => !files.has(f))).toEqual([]);
   });
 
   it("finds a hardcoded text and honours i18n-ignore", () => {
