@@ -25,6 +25,25 @@ The [code of conduct](CODE_OF_CONDUCT.md) applies to everything in this project.
 - **Not only Norway.** Code must not assume one country or infrastructure manager; put country-specific knowledge in a dataset or a plugin, and say which data it was checked against.
 - **Queries are code.** Add or change SPARQL in `packages/rinf-client/queries/*.rq`, using the `{{graph}}` parameter. Document new data findings in `docs/`.
 
+## Translations
+
+Routebook speaks the 24 official EU languages. English is the source (`apps/web/src/i18n/en.ts`); every other language is one file, `apps/web/src/i18n/locales/<code>.json`:
+
+```json
+{
+  "meta": { "status": "machine", "reviewed": ["help.title"] },
+  "messages": { "help.title": "So verwenden Sie RouteBook", "=Not published": "Nicht veröffentlicht" }
+}
+```
+
+- `status` is `machine` while the file is machine-translated and nobody has checked it, `reviewed` once a native speaker has. In a machine file, `reviewed` lists the keys a reviewer has already checked. The language picker tells users when a language is still machine-translated.
+- Keys are those of `en.ts`. Texts from the shared packages (parameter names, D2 elements, RINF gaps, servicing kinds) are translated under `"=<English text>"`; `apps/web/src/i18n/sources.ts` lists them.
+- Keep every `{placeholder}`, and keep `<b>…</b>` and `<code>…</code>` in the help texts: move them where your grammar needs them, but don't drop them. Plural messages have one key per plural form of your language (`.one`, `.few`, `.many`, `.other`; see the CLDR plural rules).
+- Leave out what you can't translate: a missing key falls back to English.
+- Railway terms: use the words of your country's rulebook where they exist (the TSI OPE and RINF are published in every EU language on EUR-Lex). RINF and ERA identifiers (`era:…`), codes and units stay as they are.
+- `pnpm vitest run apps/web/test/locales.test.ts` checks your file (unknown keys, lost placeholders or tags). `I18N_REPORT=<code>` added to that command prints what the file still lacks, with the English.
+- Try it with `?lang=<code>` in the address bar.
+
 ## Pull requests
 
 - Keep changes focused, and add or update tests (Vitest, `packages/*/test` and `apps/*/test`).

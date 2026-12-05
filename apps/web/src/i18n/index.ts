@@ -1,3 +1,4 @@
+/// <reference types="vite/client" />
 import { en, type Catalogue, type MessageKey, type PluralKey } from "./en.js";
 import { LANGUAGES, LANG_STORAGE_KEY, detectLang, isLang, type Lang } from "./languages.js";
 
@@ -16,6 +17,34 @@ let catalogue: Catalogue = {};
 
 /** The language the app shows (and the one RINF labels are picked in). */
 export const lang = (): Lang => current;
+
+/** A translation file (locales/<code>.json): its messages, and whether people have reviewed it. */
+export interface LocaleFile {
+  meta: {
+    /** "machine": machine-translated, not yet checked by a native speaker; "reviewed": checked. */
+    status: "machine" | "reviewed";
+    /** Keys a reviewer has checked in a machine-translated file. */
+    reviewed?: string[];
+  };
+  messages: Catalogue;
+}
+
+const LOCALES = import.meta.glob<LocaleFile>("./locales/*.json", { import: "default" });
+let status: LocaleFile["meta"]["status"] | undefined;
+
+/** Whether the current language's texts are machine-translated and still wait for review. */
+export const machineTranslated = (): boolean => status === "machine";
+
+/** Load the translation of a language; English, or a language without a file, keeps the English texts. */
+export async function loadLocale(code: Lang): Promise<void> {
+  const load = code === "en" ? undefined : LOCALES[`./locales/${code}.json`];
+  const file = load ? await load().catch(() => undefined) : undefined;
+  catalogue = file?.messages ?? {};
+  status = file?.meta.status;
+}
+
+// every module that shows text imports this one, so the translation is in place before any of them runs
+if (current !== "en") await loadLocale(current);
 
 /** Install a catalogue for the current language (English needs none). */
 export function useCatalogue(c: Catalogue): void {
@@ -116,7 +145,7 @@ export function installLanguagePicker(select: HTMLSelectElement): void {
     }),
   );
   select.setAttribute("aria-label", t("lang.label"));
-  select.title = `${t("lang.title")}. ${t("lang.dataNote")}`;
+  select.title = [t("lang.title"), t("lang.dataNote"), machineTranslated() ? t("lang.machine") : ""].filter(Boolean).join(". ").replace(/\.\./g, ".");
   select.addEventListener("change", () => switchLang(select.value));
 }
 
@@ -124,4 +153,5 @@ export function installLanguagePicker(select: HTMLSelectElement): void {
 export function setLangForTests(l: Lang, c: Catalogue = {}): void {
   current = l;
   catalogue = c;
+  status = undefined;
 }

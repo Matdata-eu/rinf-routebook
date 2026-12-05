@@ -277,7 +277,7 @@ export function renderSchematic(root: HTMLElement, s: Schematic, rb: Routebook, 
   opItems.forEach((i, k) => {
     const p = dx(i.distance);
     const name = opNames[k]!;
-    const tip = `${name} · ${(i.distance / 1000).toFixed(2)} km from the start`;
+    const tip = `${name} · ${t("sch.fromStart", { km: fmtNumber(i.distance / 1000, 2) })}`;
     const line = el("line", { x1: p, x2: p, y1: TOP - 10, y2: height - BOTTOM, class: `sch-op-line kind-${i.kind}` }, ops);
     if (rows[k]! < 0) {
       title(line, tip);
@@ -459,7 +459,7 @@ export function renderSchematic(root: HTMLElement, s: Schematic, rb: Routebook, 
       if (p + 2 < free) continue;
       const t = el("text", { x: p + 2, y, class: `sch-band-value kind-${row}` }, bottom);
       t.textContent = text;
-      title(t, `${i.label ?? text} · ${(i.distance / 1000).toFixed(3)} km`);
+      title(t, `${i.label ?? text} · ${fmtNumber(i.distance / 1000, 3)} km`);
       free = p + 2 + w + 6;
     }
   });

@@ -80,7 +80,7 @@ function slot(value: string | undefined): number {
   return h % 6;
 }
 
-const fmtKm = (m: number, digits = 1) => (m / 1000).toFixed(digits);
+const fmtKm = (m: number, digits = 1) => fmtNumber(m / 1000, digits);
 
 /** Names column: what is labelled, most important first. */
 const NAME_PRIORITY: Record<string, number> = { origin: 100, destination: 100, op: 80, border: 75, change: 70, separation: 60, signal: 30, levelCrossing: 20 };

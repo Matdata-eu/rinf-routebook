@@ -5,6 +5,7 @@
 export const en = {
   "lang.label": "Language",
   "lang.title": "Language of the app and of the RINF code lists",
+  "lang.machine": "This language is machine-translated and not yet reviewed; corrections are welcome on GitHub.",
   "lang.dataNote": "Names and texts the infrastructure manager publishes in one language only are shown as published.",
 
   // static page texts (index.html, data-i18n attributes)
@@ -232,6 +233,7 @@ export const en = {
   "sch.rule.curvature": "closest curvature",
   "sch.routeDeviates": "The route takes the deviating branch",
   "sch.bothDirections": "both directions",
+  "sch.fromStart": "{km} km from the start",
 
   // help dialog (<b> and <code> mark inline markup; {datasets} is the Datasets button)
   "help.title": "How to use RouteBook",
@@ -290,6 +292,7 @@ export const en = {
   "hint.newRouteFrom": "Click: new route from here",
   "hint.routeFrom": "Click: route from here",
   "status.notRoutable": "{name} has no position on the track network in RINF, so a route cannot start or end there.",
+  "status.routed": "{km} km, {items} items ({ms} ms)",
   "status.pickDestination": "Click the destination on the map, or type it.",
   "status.pickOrigin": "Pick the origin.",
   "status.loadingNetworks": "Loading {list}…",
