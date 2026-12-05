@@ -1,0 +1,34 @@
+# Platform edges (TSI OPE D2 2.3.5 to 2.3.8): label, id, usable length, height, curvature, and where
+# they lie on the micro topology. Norway (checked 2026-12-05) links a platform edge to nothing but
+# its net reference (a linear location), so Routebook places it by that reference and gives it to
+# the running tracks on the same elements.
+# {{graph}} is replaced by the country named graph IRI (Norway: <http://data.europa.eu/949/graph/0076>).
+# ?height is the SKOS preferred label of the era:platformHeight concept, from ERA's RINF code lists.
+PREFIX era:  <http://data.europa.eu/949/>
+PREFIX rdf:  <http://www.w3.org/1999/02/22-rdf-syntax-ns#>
+PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
+PREFIX skos: <http://www.w3.org/2004/02/skos/core#>
+
+SELECT ?pe ?label ?ident ?length ?heightV ?height ?curved ?ne ?startOff ?endOff WHERE {
+  GRAPH {{graph}} {
+    ?pe a era:PlatformEdge ; era:netReference ?r .
+    { ?r era:includes/rdf:rest*/rdf:first ?lin } UNION { ?r era:startsAt ?s . BIND (?r AS ?lin) }
+    ?lin era:startsAt/era:hasTopoCoordinate ?sc ; era:endsAt/era:hasTopoCoordinate ?ec .
+    ?sc era:onLinearElement ?ne ; era:offsetFromOrigin ?startOff .
+    ?ec era:offsetFromOrigin ?endOff .
+    OPTIONAL { ?pe rdfs:label ?label }
+    OPTIONAL { ?pe era:platformId ?ident }
+    OPTIONAL { ?pe era:lengthOfPlatform ?length }
+    OPTIONAL { ?pe era:hasPlatformCurvature ?curved }
+  }
+  # The label lookup sits inside the height's OPTIONAL: on its own, an edge without a height (37 in
+  # Norway) is compatible with every label in the code lists, and the result grew to 1.16 million
+  # rows, more than Node can hold as one string.
+  OPTIONAL {
+    GRAPH {{graph}} { ?pe era:platformHeight ?heightV }
+    OPTIONAL {
+      GRAPH <http://data.europa.eu/949/graph/rinf/skos> { ?heightV skos:prefLabel ?height }
+      FILTER (LANG(?height) = "en" || LANG(?height) = "")
+    }
+  }
+}

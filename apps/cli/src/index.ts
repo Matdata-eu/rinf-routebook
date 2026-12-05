@@ -20,7 +20,11 @@ import {
   readCatalogue,
   datasetFolder,
   runSync,
+  environmentFolder,
+  environmentSetting,
+  parseEnvironments,
   type CountryGraph,
+  type RinfEnvironment,
   type Snapshot,
   type SyncItem,
 } from "@routebook/rinf-client";
@@ -69,9 +73,16 @@ Options:
   --force                   Fetch every dataset, changed or not (sync)
   --keep-snapshots          Also write the full snapshot of each dataset (sync; default
                             ROUTEBOOK_KEEP_SNAPSHOTS). Only the CLI's route, stats and bundle use them
+  --env <prod|uat>          RINF environment (default prod, or ROUTEBOOK_ENV): ERA's published register
+                            (prod) or its acceptance environment (uat). Each has its own endpoint and its
+                            own data: prod in <data>, uat in <data>/uat. sync takes several (--env prod,uat)
+                            and checks them one after the other. The settings below that name a
+                            ROUTEBOOK_ variable read ROUTEBOOK_UAT_<NAME> for uat (ROUTEBOOK_UAT_DATASETS
+                            falls back to ROUTEBOOK_DATASETS; the endpoints do not fall back)
   --data <dir>              Data folder (default ./data, or ROUTEBOOK_DATA_DIR)
   --snapshot <dir>          Snapshot directory (default <data>/snapshots/<dataset>)
-  --endpoint <url>          SPARQL endpoint (default ${DEFAULT_ENDPOINT}, or ROUTEBOOK_SPARQL_ENDPOINT)
+  --endpoint <url>          SPARQL endpoint (default: the environment's, ${DEFAULT_ENDPOINT} for prod,
+                            or ROUTEBOOK_SPARQL_ENDPOINT)
   --datasets-api <url>      ERA dataset explorer API, for the publication date and id of each graph
                             (default: the one of the endpoint, or ROUTEBOOK_DATASETS_API; "none" skips it)
   --limit <n>               Max items to print (route, default all)
@@ -86,6 +97,16 @@ Options:
 /** Derived bundle parts, computed on the full-resolution geometry before it is simplified. */
 function webExtras(snapshot: Snapshot): Record<string, unknown> {
   return { switches: compactSwitches(classifySwitches(snapshot)) };
+}
+
+/** Where one RINF environment's data lives and where it is fetched from. */
+interface Context {
+  env: RinfEnvironment;
+  /** <data> for PROD, <data>/<key> for any other environment. */
+  dataRoot: string;
+  webRoot: string;
+  endpoint: string;
+  provenance: boolean | { datasetsApi: string };
 }
 
 const ROOT = fileURLToPath(new URL("../../../", import.meta.url));
@@ -108,6 +129,7 @@ async function main() {
       "keep-snapshots": { type: "boolean", default: false },
       force: { type: "boolean", default: false },
       data: { type: "string" },
+      env: { type: "string" },
       snapshot: { type: "string" },
       endpoint: { type: "string" },
       "datasets-api": { type: "string" },
@@ -126,17 +148,26 @@ async function main() {
     return;
   }
   const id = (values.dataset ?? values.country ?? process.env.ROUTEBOOK_DATASET ?? "NOR").trim();
-  const dataRoot = resolve(values.data ?? process.env.ROUTEBOOK_DATA_DIR ?? join(ROOT, "data"));
-  const webRoot = join(dataRoot, "web");
-  const endpoint = values.endpoint ?? process.env.ROUTEBOOK_SPARQL_ENDPOINT;
-  const datasetsApi = (values["datasets-api"] ?? process.env.ROUTEBOOK_DATASETS_API)?.trim();
-  const provenance = datasetsApi?.toLowerCase() === "none" ? false : datasetsApi ? { datasetsApi } : true;
+  const dataBase = resolve(values.data ?? process.env.ROUTEBOOK_DATA_DIR ?? join(ROOT, "data"));
+  const envs = parseEnvironments(values.env ?? process.env.ROUTEBOOK_ENV);
+  if (envs.length > 1 && cmd !== "sync") throw new Error(`--env takes one environment for ${cmd} (several only for sync)`);
+  /** Where an environment's data lives and where it comes from (--endpoint and --datasets-api apply to a single environment). */
+  const contextOf = (env: RinfEnvironment): Context => {
+    const single = envs.length === 1;
+    const dataRoot = join(dataBase, environmentFolder(env.key));
+    const endpoint = (single ? values.endpoint : undefined) ?? environmentSetting(process.env, env.key, "SPARQL_ENDPOINT") ?? env.endpoint;
+    const datasetsApi = ((single ? values["datasets-api"] : undefined) ?? environmentSetting(process.env, env.key, "DATASETS_API"))?.trim();
+    const provenance = datasetsApi?.toLowerCase() === "none" ? false : datasetsApi ? { datasetsApi } : true;
+    return { env, dataRoot, webRoot: join(dataRoot, "web"), endpoint, provenance };
+  };
+  const ctx = contextOf(envs[0]!);
+  const { dataRoot, webRoot, endpoint } = ctx;
   const folder = datasetFolder;
   let dir = values.snapshot ? resolve(values.snapshot) : join(dataRoot, "snapshots", folder(id));
   let webDir = join(webRoot, folder(id));
 
   if (cmd === "datasets") {
-    const client = new SparqlClient({ graph: "", ...(endpoint ? { endpoint } : {}) });
+    const client = new SparqlClient({ graph: "", endpoint });
     console.error(`Named graphs with operational points on ${client.endpoint}:`);
     for (const g of await discoverGraphs(client)) {
       console.log(`${g.graph.padEnd(40)} ${String(g.ops).padStart(6)} OPs  ${g.countries.join(", ")}`);
@@ -167,11 +198,13 @@ async function main() {
    * false) its snapshot. `networkIndex: false` leaves the merged network index to the caller,
    * which rebuilds it once for a batch of datasets.
    */
-  const fetchDataset = async (dataset: CountryGraph, snapshotDir: string | false = join(dataRoot, "snapshots", folder(dataset.code)), opts: { networkIndex?: boolean } = {}) => {
+  const fetchDataset = async (dataset: CountryGraph, snapshotDirOpt?: string | false, opts: { networkIndex?: boolean; ctx?: Context } = {}) => {
+    const { webRoot, endpoint, provenance, dataRoot, env } = opts.ctx ?? ctx;
+    const snapshotDir = snapshotDirOpt ?? join(dataRoot, "snapshots", folder(dataset.code));
     const out = join(webRoot, folder(dataset.code));
     const graphs = graphsOf(dataset);
-    const client = new SparqlClient({ graph: graphs[0]!, graphs, ...(endpoint ? { endpoint } : {}) });
-    console.error(`Fetching ${dataset.name} (${graphs.join(", ")}) from ${client.endpoint}`);
+    const client = new SparqlClient({ graph: graphs[0]!, graphs, endpoint });
+    console.error(`Fetching ${dataset.name} (${graphs.join(", ")}) from ${client.endpoint}${env.key === "prod" ? "" : ` (${env.label})`}`);
     const t0 = Date.now();
     try {
       const snapshot = await fetchSnapshot({
@@ -204,7 +237,7 @@ async function main() {
   };
 
   if (cmd === "fetch") {
-    const lookup = new SparqlClient({ graph: "", ...(endpoint ? { endpoint } : {}) });
+    const lookup = new SparqlClient({ graph: "", endpoint });
     const dataset = await resolveDataset(id, lookup, {
       ...(values.graph?.length ? { graphs: values.graph } : {}),
       ...(values.name ? { name: values.name } : {}),
@@ -216,7 +249,7 @@ async function main() {
   }
 
   if (cmd === "fetch-all") {
-    const lookup = new SparqlClient({ graph: "", ...(endpoint ? { endpoint } : {}) });
+    const lookup = new SparqlClient({ graph: "", endpoint });
     const ids = (list?: string) => new Set((list ?? "").split(",").map((s) => s.trim().toUpperCase()).filter(Boolean));
     const only = ids(values.only);
     const skip = ids(values.skip);
@@ -264,13 +297,13 @@ async function main() {
   }
 
   if (cmd === "sync") {
-    const lookup = new SparqlClient({ graph: "", ...(endpoint ? { endpoint } : {}) });
     const minutes = Number(values.minutes ?? process.env.ROUTEBOOK_SYNC_MINUTES ?? 60);
     if (!Number.isFinite(minutes) || minutes < 0) throw new Error(`--minutes must be a number of minutes, not "${values.minutes ?? process.env.ROUTEBOOK_SYNC_MINUTES}"`);
     const ids = (list?: string) => new Set((list ?? "").split(/[,\s]+/).map((s) => s.trim().toUpperCase()).filter(Boolean));
     const only = ids(values.only);
     const skip = ids(values.skip);
-    const wanted = (values.datasets ?? process.env.ROUTEBOOK_DATASETS ?? "").trim();
+    const several = envs.length > 1;
+    const logFor = (c: Context) => (m: string) => console.error(`[sync${several || c.env.key !== "prod" ? ` ${c.env.key}` : ""}] ${m}`);
     const log = (m: string) => console.error(`[sync] ${m}`);
     let stopping = false;
     const stop = (signal: string) => {
@@ -281,48 +314,59 @@ async function main() {
     process.on("SIGTERM", () => stop("SIGTERM"));
     process.on("SIGINT", () => stop("SIGINT"));
 
-    /** The datasets to keep current, resolved on the endpoint on every pass (ERA adds and removes graphs). */
-    const selection = async (): Promise<{ datasets: CountryGraph[]; all: boolean }> => {
-      if (wanted.toLowerCase() === "all") {
-        const all = allDatasets(await discoverGraphs(lookup));
-        return { datasets: all.filter((d) => (!only.size || only.has(d.code)) && !skip.has(d.code)), all: !only.size && !skip.size };
-      }
-      const codes = wanted ? [...ids(wanted)] : (await readCatalogue(webRoot)).datasets.filter((d) => d.status !== "removed").map((d) => d.id.toUpperCase());
-      const datasets: CountryGraph[] = [];
-      for (const code of codes) {
-        if ((only.size && !only.has(code)) || skip.has(code)) continue;
-        datasets.push(await resolveDataset(code, lookup));
-      }
-      return { datasets, all: false };
-    };
     // the server only needs the web bundles; the full snapshots (as large again) only on request
     const keepSnapshots = values["keep-snapshots"] || ["1", "true", "yes"].includes((process.env.ROUTEBOOK_KEEP_SNAPSHOTS ?? "").toLowerCase());
-    const fetchOne = async (item: SyncItem) => {
-      const { snapshot } = await fetchDataset(item.dataset, keepSnapshots ? undefined : false, { networkIndex: false });
-      return { ops: snapshot.meta.counts.ops };
-    };
-    log(`Keeping ${wanted || "the datasets in the catalogue"} current from ${lookup.endpoint}${values.once ? " (one pass)" : `, checking every ${minutes} min`}`);
+    /** One environment: its own endpoint, data folder and datasets (ROUTEBOOK_UAT_DATASETS, else ROUTEBOOK_DATASETS). */
+    const jobs = envs.map((env) => {
+      const c = contextOf(env);
+      const lookup = new SparqlClient({ graph: "", endpoint: c.endpoint });
+      const wanted = (values.datasets ?? environmentSetting(process.env, env.key, "DATASETS", true) ?? "").trim();
+      /** The datasets to keep current, resolved on the endpoint on every pass (ERA adds and removes graphs). */
+      const selection = async (): Promise<{ datasets: CountryGraph[]; all: boolean }> => {
+        if (wanted.toLowerCase() === "all") {
+          const all = allDatasets(await discoverGraphs(lookup));
+          return { datasets: all.filter((d) => (!only.size || only.has(d.code)) && !skip.has(d.code)), all: !only.size && !skip.size };
+        }
+        const codes = wanted ? [...ids(wanted)] : (await readCatalogue(c.webRoot)).datasets.filter((d) => d.status !== "removed").map((d) => d.id.toUpperCase());
+        const datasets: CountryGraph[] = [];
+        for (const code of codes) {
+          if ((only.size && !only.has(code)) || skip.has(code)) continue;
+          datasets.push(await resolveDataset(code, lookup));
+        }
+        return { datasets, all: false };
+      };
+      const fetchOne = async (item: SyncItem) => {
+        const { snapshot } = await fetchDataset(item.dataset, keepSnapshots ? undefined : false, { networkIndex: false, ctx: c });
+        return { ops: snapshot.meta.counts.ops };
+      };
+      return { c, lookup, wanted, selection, fetchOne, log: logFor(c) };
+    });
+    for (const j of jobs) j.log(`Keeping ${j.wanted || "the datasets in the catalogue"} current from ${j.lookup.endpoint} in ${j.c.webRoot}${values.once ? " (one pass)" : `, checking every ${minutes} min`}`);
     for (;;) {
       let exit = 0;
-      try {
-        const { datasets, all } = await selection();
-        if (!datasets.length) log(wanted ? `No RINF datasets match "${wanted}" on ${lookup.endpoint}` : `Nothing to keep current yet: set ROUTEBOOK_DATASETS or run "routebook fetch"`);
-        const result = await runSync({
-          endpoint: lookup.endpoint,
-          ...(typeof provenance === "object" ? provenance : {}),
-          datasets,
-          all,
-          force: values.force,
-          webRoot,
-          fetchDataset: fetchOne,
-          stopped: () => stopping,
-          log,
-        });
-        if (result.failed.length) exit = 1;
-      } catch (e) {
-        // the endpoint could not be reached at all: the catalogue keeps its last state
-        log(`Check failed: ${e instanceof Error ? e.message : String(e)}`);
-        exit = 2;
+      // one environment after the other, so that two large fetches never run at the same time
+      for (const j of jobs) {
+        if (stopping) break;
+        try {
+          const { datasets, all } = await j.selection();
+          if (!datasets.length) j.log(j.wanted ? `No RINF datasets match "${j.wanted}" on ${j.lookup.endpoint}` : `Nothing to keep current yet: set ROUTEBOOK_DATASETS or run "routebook fetch"`);
+          const result = await runSync({
+            endpoint: j.lookup.endpoint,
+            ...(typeof j.c.provenance === "object" ? j.c.provenance : {}),
+            datasets,
+            all,
+            force: values.force,
+            webRoot: j.c.webRoot,
+            fetchDataset: j.fetchOne,
+            stopped: () => stopping,
+            log: j.log,
+          });
+          if (result.failed.length) exit = Math.max(exit, 1);
+        } catch (e) {
+          // the endpoint could not be reached at all: the catalogue keeps its last state
+          j.log(`Check failed: ${e instanceof Error ? e.message : String(e)}`);
+          exit = 2;
+        }
       }
       if (values.once || minutes === 0) process.exit(exit);
       if (stopping) process.exit(0);

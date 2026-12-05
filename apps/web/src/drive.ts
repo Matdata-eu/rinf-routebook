@@ -1,5 +1,6 @@
 import type { Routebook, RoutebookItem } from "@routebook/routebook";
 import { metres, type LngLat, type RouteGeometry } from "./geometry.js";
+import { fmtNumber } from "./i18n/index.js";
 
 /**
  * Drive mode: a simulated train running along a computed route, for the
@@ -387,12 +388,12 @@ export function trainParts(a: Along, d: number, style: TrainStyle = DEFAULT_TRAI
 
 export function formatDistance(m: number): string {
   if (m < 950) return `${Math.max(0, Math.round(m / 10) * 10)} m`;
-  return `${(m / 1000).toFixed(m < 9950 ? 1 : 0)} km`;
+  return `${fmtNumber(m / 1000, m < 9950 ? 1 : 0)} km`;
 }
 
 export function formatDuration(s: number): string {
   const min = Math.round(s / 60);
   if (min < 1) return "< 1 min";
   if (min < 60) return `${min} min`;
-  return `${Math.floor(min / 60)} h ${String(min % 60).padStart(2, "0")}`;
+  return `${Math.floor(min / 60)} h ${String(min % 60).padStart(2, "0")}`; // i18n-ignore (units)
 }

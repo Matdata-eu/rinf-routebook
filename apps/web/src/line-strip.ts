@@ -1,4 +1,6 @@
-import type { Routebook, RoutebookItem, Stretch } from "@routebook/routebook";
+import { PARAM_INFO, type Routebook, type RoutebookItem, type Stretch } from "@routebook/routebook";
+import { documentLinks } from "./documents.js";
+import { fmtNumber, t, tx } from "./i18n/index.js";
 import { DEFAULT_TRAIN, TrainSim, speedProfile } from "./drive.js";
 import { gradientColor } from "./strip.js";
 import { separationNotes } from "./view.js";
@@ -78,7 +80,7 @@ function slot(value: string | undefined): number {
   return h % 6;
 }
 
-const fmtKm = (m: number, digits = 1) => (m / 1000).toFixed(digits);
+const fmtKm = (m: number, digits = 1) => fmtNumber(m / 1000, digits);
 
 /** Names column: what is labelled, most important first. */
 const NAME_PRIORITY: Record<string, number> = { origin: 100, destination: 100, op: 80, border: 75, change: 70, separation: 60, signal: 30, levelCrossing: 20 };
@@ -123,11 +125,11 @@ export class LineStrip {
     const tools = el("div", "ls-tools");
     const zooms = el("div", "ls-seg");
     zooms.setAttribute("role", "group");
-    zooms.setAttribute("aria-label", "Route km per screen");
+    zooms.setAttribute("aria-label", t("ls.zoomGroup"));
     for (const z of STRIP_ZOOMS) {
       const b = el("button", "ls-seg-btn", `${z} km`);
       b.type = "button";
-      b.title = `${z} km of route per screen height`;
+      b.title = t("ls.zoomTitle", { km: z });
       b.addEventListener("click", () => this.setZoom(z));
       this.zoomBtns.set(z, b);
       zooms.append(b);
@@ -141,12 +143,12 @@ export class LineStrip {
       this.scrollTo(keep);
       this.opts.onSettings?.();
     });
-    this.playBtn = el("button", "btn small ls-play", "▶ Run");
+    this.playBtn = el("button", "btn small ls-play", `▶ ${t("ls.run")}`);
     this.playBtn.type = "button";
-    this.playBtn.title = "Run a train along the route at the RINF maximum speeds; the strip follows it";
+    this.playBtn.title = t("ls.runTitle");
     this.playBtn.addEventListener("click", () => (this.playing ? this.pause() : this.play()));
     const rate = el("select", "ls-rate");
-    rate.title = "Simulation speed";
+    rate.title = t("ls.rate");
     for (const r of [1, 10, 30, 60]) rate.append(Object.assign(document.createElement("option"), { value: String(r), textContent: `${r}×`, selected: r === this.rate }));
     rate.addEventListener("change", () => (this.rate = Number(rate.value)));
     const follow = el("label", "ls-follow");
@@ -155,26 +157,26 @@ export class LineStrip {
       this.settings.follow = this.followBox.checked;
       if (this.settings.follow && this.position !== undefined) this.scrollTo(this.position);
     });
-    follow.append(this.followBox, document.createTextNode(" Follow"));
-    follow.title = "Keep the train in view";
+    follow.append(this.followBox, document.createTextNode(` ${t("ls.follow")}`));
+    follow.title = t("ls.followTitle");
     const legend = el("span", "ls-legend");
     for (const [state, label] of Object.entries(STATE_LABELS)) {
       if (state === "value" || state === "noTrack") continue;
       const s = el("span");
-      s.append(el("i", `ls-sw st-${state}`), document.createTextNode(label));
+      s.append(el("i", `ls-sw st-${state}`), document.createTextNode(tx(label)));
       legend.append(s);
     }
     const dep = el("label", "ls-dep");
-    dep.title = "Departure time from the origin. Without one the times column shows the running time from the start.";
+    dep.title = t("ls.departsTitle");
     this.depInput = Object.assign(document.createElement("input"), { type: "time", step: 60 });
     this.depInput.addEventListener("change", () => this.opts.onDeparture?.(this.depInput.value));
-    dep.append(document.createTextNode("Departs "), this.depInput);
+    dep.append(document.createTextNode(`${t("ls.departs")} `), this.depInput);
     tools.append(zooms, this.dirBtn, this.playBtn, rate, follow, dep);
     this.head = el("div", "ls-head");
     this.head.setAttribute("aria-hidden", "true");
     this.scroll = el("div", "ls-scroll");
     this.scroll.tabIndex = 0;
-    this.scroll.setAttribute("aria-label", "Line strip of the route");
+    this.scroll.setAttribute("aria-label", t("ls.aria"));
     this.spacer = el("div", "ls-spacer");
     this.svg = svgEl("svg", { class: "ls-svg" });
     this.defs = svgEl("defs");
@@ -187,9 +189,9 @@ export class LineStrip {
     this.scroll.append(this.spacer);
     this.card = el("aside", "ls-card");
     this.card.hidden = true;
-    this.empty = el("p", "sch-empty", "Choose a route to see its line strip: speed, gradient, energy, train protection and radio along the route, with the stations and their times.");
+    this.empty = el("p", "sch-empty", t("ls.empty"));
     const foot = el("div", "ls-foot");
-    foot.append(legend, el("span", "muted", "Click the strip for the section card; click a time to stop there or pass."));
+    foot.append(legend, el("span", "muted", t("ls.footHint")));
     root.append(tools, this.head, this.scroll, foot, this.card, this.empty);
     this.scroll.addEventListener("scroll", () => this.schedule());
     this.svg.addEventListener("click", (e) => this.onClick(e));
@@ -288,7 +290,7 @@ export class LineStrip {
       this.sim.seek(this.position !== undefined && this.position < this.rb.length - 1 ? this.position : 0);
     }
     this.playing = true;
-    this.playBtn.textContent = "❚❚ Pause";
+    this.playBtn.textContent = `❚❚ ${t("ls.pause")}`;
     this.lastTick = performance.now();
     const tick = (now: number) => {
       if (!this.playing || !this.sim) return;
@@ -309,15 +311,15 @@ export class LineStrip {
 
   pause(): void {
     this.playing = false;
-    this.playBtn.textContent = "▶ Run";
+    this.playBtn.textContent = `▶ ${t("ls.run")}`;
   }
 
   // ---------------------------------------------------------------- layout and drawing
 
   private syncTools(): void {
     for (const [z, b] of this.zoomBtns) b.setAttribute("aria-pressed", String(z === this.settings.zoom));
-    this.dirBtn.textContent = this.settings.aheadUp ? "Ahead ↑" : "Ahead ↓";
-    this.dirBtn.title = this.settings.aheadUp ? "Ahead is up: the train moves up the strip. Click for ahead down." : "Ahead is down: the train moves down the strip. Click for ahead up.";
+    this.dirBtn.textContent = `${t("ls.ahead")} ${this.settings.aheadUp ? "↑" : "↓"}`;
+    this.dirBtn.title = this.settings.aheadUp ? t("ls.aheadUpTitle") : t("ls.aheadDownTitle");
   }
 
   private layout(): void {
@@ -345,10 +347,10 @@ export class LineStrip {
     add("km", "km", 64);
     add("grad", "‰", 34);
     for (const b of want) add(b.id, b.label, b.width, b);
-    add("struct", "Tunnel", 46);
+    add("struct", t("kind.tunnel"), 46);
     const timesW = this.timesOn ? 120 : 0;
-    add("names", "Operational points, signals, changes", Math.max(150, width - x - timesW));
-    if (this.timesOn) add("times", "Time", timesW);
+    add("names", t("ls.col.names"), Math.max(150, width - x - timesW));
+    if (this.timesOn) add("times", t("ls.col.time"), timesW);
     this.columns = cols;
     const mpp = (this.settings.zoom * 1000) / view;
     this.scale = stripScale(this.rb.length, mpp, this.settings.aheadUp, PAD);
@@ -359,7 +361,7 @@ export class LineStrip {
       ...cols.map((c) => {
         const h = el("span", `ls-h ls-h-${c.id}`, c.label);
         h.style.width = `${c.width}px`;
-        if (c.band) h.title = `${c.label}: from the RINF track parameters`;
+        if (c.band) h.title = t("ls.bandTitle", { band: c.label });
         return h;
       }),
     );
@@ -453,7 +455,7 @@ export class LineStrip {
         const rect = bar
           ? svgEl("rect", { x: c.x + 4, y: r.y, width: Math.max(6, Math.min(1, Number(s.value) / 200) * (c.width - 8)), height: r.h, class: "ls-speed" })
           : svgEl("rect", { x: c.x + 4, y: r.y, width: c.width - 8, height: r.h, class: s.state === "value" ? `ls-v c${slot(s.value)}` : `st-${s.state}` });
-        rect.append(svgEl("title", {}, `${c.label}: ${s.state === "value" ? s.value : STATE_LABELS[s.state]} (km ${fmtKm(s.start, 2)}–${fmtKm(s.end, 2)})`));
+        rect.append(svgEl("title", {}, `${c.label}: ${s.state === "value" ? s.value : tx(STATE_LABELS[s.state])} (km ${fmtKm(s.start, 2)}–${fmtKm(s.end, 2)})`));
         g.append(rect);
         if (r.h > 16) {
           const text = s.state === "value" ? s.short ?? s.value ?? "" : s.state === "notApplicable" ? "n/a" : "";
@@ -464,11 +466,11 @@ export class LineStrip {
 
     // structures: tunnels, separations, level crossings
     const st = this.col("struct")!;
-    for (const t of this.tunnels) {
-      if (!inView(t.start, t.end)) continue;
-      const r = span(t.start, t.end);
+    for (const tun of this.tunnels) {
+      if (!inView(tun.start, tun.end)) continue;
+      const r = span(tun.start, tun.end);
       const rect = svgEl("rect", { x: st.x + 8, y: r.y, width: st.width - 16, height: r.h, rx: 3, class: "ls-tunnel" });
-      rect.append(svgEl("title", {}, `${t.label ?? "Tunnel"}${t.length ? `, ${Math.round(t.length)} m` : ""}`));
+      rect.append(svgEl("title", {}, `${tun.label ?? t("kind.tunnel")}${tun.length ? `, ${fmtNumber(Math.round(tun.length))} m` : ""}`));
       g.append(rect);
     }
 
@@ -496,17 +498,17 @@ export class LineStrip {
       if (item.distance < lo || item.distance > hi) continue;
       const yy = y(item.distance);
       const big = item.kind === "op" || item.kind === "origin" || item.kind === "destination";
-      const text = item.kind === "separation" ? `${item.label ?? "Separation"}${separationNotes(item.data).length ? ` · ${separationNotes(item.data).join(", ")}` : ""}` : item.label ?? item.kind;
+      const text = item.kind === "separation" ? `${item.label ?? t("kind.separation")}${separationNotes(item.data).length ? ` · ${separationNotes(item.data).join(", ")}` : ""}` : item.label ?? item.kind;
       // a change sits on its dashed line, so its label goes just above it
       const above = item.kind === "change" || item.kind === "border";
       const label = svgEl("text", { x: lineX + (item.kind === "signal" ? 14 : 18), y: above ? yy - 4 : yy + 4, class: `ls-name k-${item.kind}${big ? " big" : ""}`, "data-index": index }, text);
       g.append(label);
-      const t = this.times.get(index);
+      const time = this.times.get(index);
       const tc = this.col("times");
-      if (t && tc) {
-        const txt = t.stop ? [t.arrival !== undefined ? `a ${this.timeText(t.arrival)}` : "", t.departure !== undefined ? `d ${this.timeText(t.departure)}` : ""].filter(Boolean).join(" ") : this.timeText(t.pass);
-        const cell = svgEl("text", { x: tc.x + tc.width - 8, y: yy + 4, class: `ls-time${t.stop ? " stop" : ""}`, "text-anchor": "end", "data-stop": t.uopid ?? "" }, txt);
-        if (item.kind === "op") cell.append(svgEl("title", {}, t.stop ? "Stop here. Click: pass without stopping" : "Passing time. Click: stop here"));
+      if (time && tc) {
+        const txt = time.stop ? [time.arrival !== undefined ? t("ls.arrShort", { time: this.timeText(time.arrival) }) : "", time.departure !== undefined ? t("ls.depShort", { time: this.timeText(time.departure) }) : ""].filter(Boolean).join(" ") : this.timeText(time.pass);
+        const cell = svgEl("text", { x: tc.x + tc.width - 8, y: yy + 4, class: `ls-time${time.stop ? " stop" : ""}`, "text-anchor": "end", "data-stop": time.uopid ?? "" }, txt);
+        if (item.kind === "op") cell.append(svgEl("title", {}, time.stop ? t("ls.stopTitle") : t("ls.passTitle")));
         g.append(cell);
       }
     }
@@ -555,14 +557,14 @@ export class LineStrip {
     this.card.replaceChildren();
     const close = el("button", "btn icon ls-card-close", "×");
     close.type = "button";
-    close.setAttribute("aria-label", "Close the section card");
+    close.setAttribute("aria-label", t("ls.card.close"));
     close.addEventListener("click", () => (this.card.hidden = true));
-    const title = el("h3", "ls-card-title", s.lineLabel ?? "Section");
+    const title = el("h3", "ls-card-title", s.lineLabel ?? t("ls.card.section"));
     const sub = el("p", "ls-card-sub");
     sub.textContent = [
-      `Route km ${fmtKm(s.start, 2)}–${fmtKm(s.end, 2)}`,
-      s.kmStart !== undefined && s.kmEnd !== undefined ? `line km ${s.kmStart.toFixed(2)}–${s.kmEnd.toFixed(2)}` : undefined,
-      s.trackLabel ? `track ${s.trackLabel}` : s.track ? undefined : "no RINF track",
+      t("ls.card.routeKm", { from: fmtKm(s.start, 2), to: fmtKm(s.end, 2) }),
+      s.kmStart !== undefined && s.kmEnd !== undefined ? t("ls.card.lineKm", { from: fmtNumber(s.kmStart, 2), to: fmtNumber(s.kmEnd, 2) }) : undefined,
+      s.trackLabel ? t("ls.card.track", { track: s.trackLabel }) : s.track ? undefined : t("ls.card.noTrack"),
     ].filter(Boolean).join(" · ");
     const table = el("table", "ls-card-table");
     for (const row of sectionRows(s)) {
@@ -570,16 +572,17 @@ export class LineStrip {
       const th = el("th", undefined, row.label);
       if (row.rinf) th.title = `RINF ${row.rinf}`;
       const td = el("td");
-      if (row.state === "value") td.textContent = row.value ?? "";
+      if (row.state === "value" && PARAM_INFO.get(row.key)?.doc) td.append(documentLinks(row.value ?? ""));
+      else if (row.state === "value") td.textContent = row.value ?? "";
       else {
         const chip = el("span", `ls-chip chip-${row.state}`);
-        chip.append(el("i", `ls-sw st-${row.state}`), document.createTextNode(STATE_LABELS[row.state]));
+        chip.append(el("i", `ls-sw st-${row.state}`), document.createTextNode(tx(STATE_LABELS[row.state])));
         td.append(chip);
       }
       tr.append(th, td);
       table.append(tr);
     }
-    const note = el("p", "ls-card-note", "Not applicable and not yet available are what the infrastructure manager declares in RINF. Not published: RINF says nothing about it here.");
+    const note = el("p", "ls-card-note", t("ls.card.note"));
     this.card.append(close, title, sub, table, note);
     this.card.hidden = false;
   }

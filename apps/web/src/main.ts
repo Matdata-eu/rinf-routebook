@@ -15,7 +15,7 @@ import { bounds, pointAtDistance, type LngLat } from "./geometry.js";
 import { buildSearchIndex, searchOps, type SearchEntry } from "./search.js";
 import { codeOf, findByCode, loadNetwork, networkFromBundle, opsBounds, opsGeoJson, pickFilter, solsGeoJson, visibleOps, type Network } from "./network.js";
 import { markSelected, renderRoutebook } from "./view.js";
-import { KIND_LABELS } from "./strip.js";
+import { kindLabel } from "./strip.js";
 import { fitZoom, renderSchematic, type SchematicView } from "./schematic.js";
 import type { Schematic } from "@routebook/schematic";
 import { workerSolver } from "./solver-client.js";
@@ -33,15 +33,27 @@ import { renderBrand } from "./brand.js";
 import { loadPlugins, showOverlays } from "./plugins.js";
 import { extendRoutebook, overlayLayers } from "@routebook/core-extensions";
 import { openHelp } from "./help.js";
+import { applyStaticTexts, fmtNumber, installLanguagePicker, lang, t, tn } from "./i18n/index.js";
+import { dataBase, describeEnvironment, environmentsOf, pickEnvironment } from "./environment.js";
 import { currentTheme, followSystemTheme, mapColors, onThemeChange, setTheme, themedRasterPaint } from "./theme.js";
+
+// the page's own texts in the user's language, before anything else fills or changes them
+applyStaticTexts();
 
 // MapLibre 6 loads its worker from a file next to its module: point it at the copy Vite emits
 maplibregl.setWorkerUrl(maplibreWorkerUrl);
 
 const params = new URLSearchParams(location.search);
 const BASE = import.meta.env.BASE_URL;
-// runtime configuration (config.json, written by the server from its settings) and the datasets on offer
-const [CONFIG, CATALOGUE] = await Promise.all([loadRuntimeConfig(`${BASE}config.json`), loadCatalogue(`${BASE}datasets.json`)]);
+// runtime configuration (config.json, written by the server from its settings)
+const CONFIG = await loadRuntimeConfig(`${BASE}config.json`);
+/** The RINF environments the server has (PROD, UAT) and the one shown: `?env=`, else the server's default. */
+const ENVS = environmentsOf(CONFIG);
+const ENV = pickEnvironment(ENVS, params.get("env"));
+/** The shown environment's data: the base for PROD, uat/ for UAT. */
+const DATA = dataBase(BASE, ENV);
+// the datasets on offer in that environment
+const CATALOGUE = await loadCatalogue(`${DATA}datasets.json`);
 const DATASETS = loadable(CATALOGUE.datasets);
 // plugins named in config.json: loaded once, before anything is routed (a broken one is skipped)
 const PLUGINS = await loadPlugins(CONFIG.plugins, new URL(BASE, location.href).href);
@@ -73,8 +85,8 @@ function addDismiss(): void {
   btn.type = "button";
   btn.className = "status-dismiss";
   btn.textContent = "×";
-  btn.title = "Dismiss";
-  btn.setAttribute("aria-label", "Dismiss the message");
+  btn.title = t("msg.dismiss");
+  btn.setAttribute("aria-label", t("msg.dismissAria"));
   btn.addEventListener("click", () => {
     status.textContent = "";
     status.classList.remove("error");
@@ -222,8 +234,8 @@ function layersControl(): maplibregl.IControl {
   const btn = document.createElement("button");
   btn.type = "button";
   btn.id = "layers-btn";
-  btn.title = "Map layers";
-  btn.setAttribute("aria-label", "Map layers");
+  btn.title = t("layers.title");
+  btn.setAttribute("aria-label", t("layers.title"));
   btn.setAttribute("aria-haspopup", "true");
   btn.setAttribute("aria-expanded", "false");
   btn.setAttribute("aria-controls", "layers-menu");
@@ -233,7 +245,7 @@ function layersControl(): maplibregl.IControl {
   menu.id = "layers-menu";
   menu.className = "layers-menu";
   menu.setAttribute("role", "group");
-  menu.setAttribute("aria-label", "Map layers");
+  menu.setAttribute("aria-label", t("layers.title"));
   menu.hidden = true;
   const title = (text: string) => Object.assign(document.createElement("h2"), { className: "layers-title", textContent: text });
   if (BASEMAPS.length > 1) {
@@ -241,7 +253,7 @@ function layersControl(): maplibregl.IControl {
     for (const b of BASEMAPS) menu.append(layerOption("radio", b.id, b.label, undefined, b.id === basemap.id, (on) => on && setBasemap(b)));
   }
   if (OVERLAYS.length) {
-    menu.append(title(BASEMAPS.length > 1 ? "Overlays" : "Map layers"));
+    menu.append(title(BASEMAPS.length > 1 ? t("layers.overlays") : t("layers.title")));
     for (const o of OVERLAYS) menu.append(layerOption("checkbox", o.id, o.label, o.description, shownOverlays.has(o.id), (on) => setOverlay(o.id, on)));
   }
   box.append(group, menu);
@@ -249,7 +261,7 @@ function layersControl(): maplibregl.IControl {
     menu.hidden = !open;
     btn.setAttribute("aria-expanded", String(open));
   };
-  btn.addEventListener("click", () => setOpen(menu.hidden));
+  btn.addEventListener("click", () => setOpen(menu.hidden !== false));
   document.addEventListener("pointerdown", (e) => {
     if (!menu.hidden && !box.contains(e.target as Node)) setOpen(false);
   });
@@ -425,11 +437,11 @@ function opHoverContent(op: IndexOp): HTMLElement {
   const hint = document.createElement("small");
   if (!op.routable) {
     hint.className = "warn";
-    hint.textContent = "No position on the track network in RINF: a route cannot start or end here.";
+    hint.textContent = t("hint.notRoutable");
   } else if (selection.from?.dataset === op.dataset && selection.from.uopid === op.uopid && !selection.to) {
-    hint.textContent = "Origin. Click the destination next.";
+    hint.textContent = t("hint.origin");
   } else {
-    hint.textContent = nextRole() === "to" ? "Click: route to here" : selection.from ? "Click: new route from here" : "Click: route from here";
+    hint.textContent = t(nextRole() === "to" ? "hint.routeTo" : selection.from ? "hint.newRouteFrom" : "hint.routeFrom");
   }
   box.append(name, code, hint);
   return box;
@@ -441,7 +453,7 @@ function opHoverContent(op: IndexOp): HTMLElement {
  */
 function pickOnMap(op: IndexOp): void {
   if (!op.routable) {
-    setState(result ? "routed" : "ready", `${op.name} has no position on the track network in RINF, so a route cannot start or end there.`);
+    setState(result ? "routed" : "ready", t("status.notRoutable", { name: op.name }));
     status.classList.add("error");
     addDismiss();
     return;
@@ -452,6 +464,7 @@ function pickOnMap(op: IndexOp): void {
     return;
   }
   delete selection.to;
+  clearVia();
   toInput.value = "";
   setEndpoint("from", op);
 }
@@ -466,7 +479,7 @@ function imNamesOf(net: Network): string | undefined {
   const ids = FILTER ? [FILTER] : Object.keys(net.datasets);
   const names = [...new Set(ids.map((id) => net.datasets[id]?.imName ?? CATALOGUE.datasets.find((d) => d.id === id)?.imName).filter((n): n is string => !!n))];
   if (!names.length) return undefined;
-  return names.length <= 3 ? names.join(", ") : `${names.length} infrastructure managers`;
+  return names.length <= 3 ? names.join(", ") : t("ims.many", { count: names.length });
 }
 
 // ---------------------------------------------------------------- state
@@ -479,7 +492,13 @@ const loading = new Map<string, Promise<{ engine: RouteEngine; bundle: Bundle }>
 /** How many full bundles the browser keeps; the ones a route needs are never dropped. */
 const MAX_LOADED = 6;
 let searchIndex: SearchEntry<IndexOp>[] = [];
-const selection: { from?: IndexOp; to?: IndexOp } = {};
+/** The route asked for; `via` (from `?via=`, e.g. a plan opened from RINF Routing) holds the points it must pass, in order. */
+const selection: { from?: IndexOp; to?: IndexOp; via?: IndexOp[]; unknownVia?: string[] } = {};
+/** Drop the points a given route had to pass (the user chose another route). */
+function clearVia(): void {
+  delete selection.via;
+  delete selection.unknownVia;
+}
 /** The route, with the engine that computed it and the datasets it runs through (one, or several joined by border links). */
 type Routed = RouteResult & { engine: RouteEngine; datasets: string[] };
 let result: Routed | undefined;
@@ -529,13 +548,15 @@ const hiddenKinds = new Set<string>(
 function setEndpoint(role: "from" | "to", op: IndexOp | undefined): void {
   if (op && !op.routable) {
     (role === "from" ? fromInput : toInput).value = selection[role]?.name ?? "";
-    setState(document.body.dataset.state === "routed" ? "routed" : "ready", `${op.name} has no position on the track network in RINF, so a route cannot start or end there.`);
+    setState(document.body.dataset.state === "routed" ? "routed" : "ready", t("status.notRoutable", { name: op.name }));
     status.classList.add("error");
     addDismiss();
     return;
   }
   if (op) selection[role] = op;
   else delete selection[role];
+  // another origin or destination is another route: the points of the one given no longer apply
+  clearVia();
   (role === "from" ? fromInput : toInput).value = op ? op.name : "";
   update();
 }
@@ -567,6 +588,7 @@ function writeUrl(): void {
     if (op && network) url.searchParams.set(role, codeOf(network, op, FILTER));
     else url.searchParams.delete(role);
   }
+  setParam(url, "via", (selection.via?.length || selection.unknownVia?.length) && network ? [...(selection.via ?? []).map((op) => codeOf(network!, op, FILTER)), ...(selection.unknownVia ?? [])].join(",") : undefined);
   if (view !== "map") url.searchParams.set("view", view);
   else url.searchParams.delete("view");
   if ((view === "drive" || view === "strip") && driveAt !== undefined && selection.from && selection.to) url.searchParams.set("at", String(Math.round(driveAt)));
@@ -584,6 +606,7 @@ function writeUrl(): void {
   if (layers !== defaultLayers) url.searchParams.set("layers", layers);
   else url.searchParams.delete("layers");
   url.searchParams.delete("country");
+  setParam(url, "env", ENV !== ENVS[0] ? ENV.key : undefined);
   // the filter, when it is not what the app would pick on its own
   const own = pickFilter(DATASETS, null, CONFIG.defaultDataset);
   if (FILTER !== own) url.searchParams.set("dataset", FILTER ?? "all");
@@ -628,7 +651,7 @@ function update(): void {
     strip.set(undefined);
     if (view === "drive") drive.start(undefined);
     updateProvenance();
-    setState("ready", selection.from && !selection.to ? "Click the destination on the map, or type it." : selection.to ? "Pick the origin." : "");
+    setState("ready", selection.from && !selection.to ? t("status.pickDestination") : selection.to ? t("status.pickOrigin") : "");
     return;
   }
   setState("routing", "Routing…");
@@ -643,7 +666,7 @@ function loadEngine(id: string): Promise<{ engine: RouteEngine; bundle: Bundle }
   if (have) return Promise.resolve(have);
   let pending = loading.get(id);
   if (!pending) {
-    pending = loadBundle(`${BASE}${id}`)
+    pending = loadBundle(`${DATA}${id}`, fetch, lang())
       .then((bundle) => {
         const loaded = { engine: new RouteEngine(bundle.snapshot, engineOpts(bundle)), bundle };
         // keep the browser's memory in check: drop the datasets loaded longest ago, never the route's
@@ -664,7 +687,7 @@ function loadEngine(id: string): Promise<{ engine: RouteEngine; bundle: Bundle }
 function fullOp(bundle: Bundle, op: IndexOp): OperationalPoint {
   const hits = bundle.snapshot.ops.filter((o) => o.uopid === op.uopid);
   const found = hits.find((o) => o.points.length || o.areas.length) ?? hits[0];
-  if (!found) throw new Error(`${op.name} (${op.uopid}) is not in the ${datasetName(op.dataset)} data any more; the index is being updated`);
+  if (!found) throw new Error(t("err.notInData", { name: op.name, code: op.uopid, dataset: datasetName(op.dataset) }));
   return found;
 }
 
@@ -673,40 +696,50 @@ function fullOp(bundle: Bundle, op: IndexOp): OperationalPoint {
  * built over every dataset the route runs through (the chain of border links between the two),
  * loading the bundles that are not there yet.
  */
-async function engineFor(from: IndexOp, to: IndexOp, token: number): Promise<{ engine: RouteEngine; datasets: string[]; ops: [OperationalPoint, OperationalPoint] } | undefined> {
-  const chain = transitDatasets(network!.borders.links, from, to);
-  if (!chain) {
-    const hint = network!.borders.links.length ? "no chain of border links joins the two networks" : "this deployment has no border links yet (run routebook link)";
-    throw new Error(`${from.name} is in ${datasetName(from.dataset)} and ${to.name} in ${datasetName(to.dataset)}: ${hint}.`);
+async function engineFor(from: IndexOp, to: IndexOp, via: IndexOp[], token: number): Promise<{ engine: RouteEngine; datasets: string[]; ops: [OperationalPoint, OperationalPoint]; via: OperationalPoint[] } | undefined> {
+  // the networks of each leg in turn, each one once
+  const stops = [from, ...via, to];
+  const chain: string[] = [];
+  for (let i = 1; i < stops.length; i++) {
+    const a = stops[i - 1]!, b = stops[i]!;
+    const leg = transitDatasets(network!.borders.links, a, b);
+    if (!leg) {
+      const hint = network!.borders.links.length ? t("err.noChain") : t("err.noBorderLinks");
+      throw new Error(t("err.notJoined", { from: a.name, fromDataset: datasetName(a.dataset), to: b.name, toDataset: datasetName(b.dataset), reason: hint }));
+    }
+    for (const id of leg) if (!chain.includes(id)) chain.push(id);
   }
-  if (chain.length > MAX_TRANSIT) throw new Error(`A route from ${from.name} to ${to.name} would run through ${chain.length} networks (${chain.map(datasetName).join(", ")}); up to ${MAX_TRANSIT} are supported.`);
+  if (chain.length > MAX_TRANSIT) throw new Error(t("err.tooManyNetworks", { from: from.name, to: to.name, count: chain.length, list: chain.map(datasetName).join(", "), max: MAX_TRANSIT }));
   const missing = chain.filter((id) => !engines.has(id));
-  if (missing.length) setState("routing", `Loading ${missing.map(datasetName).join(", ")}…`);
+  if (missing.length) setState("routing", t("status.loadingNetworks", { list: missing.map(datasetName).join(", ") }));
   const parts = await Promise.all(chain.map(async (id) => ({ id, ...(await loadEngine(id)) })));
   if (token !== computeToken) return undefined;
-  const ops: [OperationalPoint, OperationalPoint] = [fullOp(parts[0]!.bundle, from), fullOp(parts.at(-1)!.bundle, to)];
-  if (chain.length === 1) return { engine: parts[0]!.engine, datasets: chain, ops };
+  const bundleOf = (op: IndexOp) => parts.find((p) => p.id === op.dataset)!.bundle;
+  const ops: [OperationalPoint, OperationalPoint] = [fullOp(bundleOf(from), from), fullOp(bundleOf(to), to)];
+  const passes = via.map((op) => fullOp(bundleOf(op), op));
+  if (chain.length === 1) return { engine: parts[0]!.engine, datasets: chain, ops, via: passes };
   const key = chain.join("+");
   let joined = merged?.key === key ? merged : undefined;
   if (!joined) {
-    setState("routing", `Joining ${chain.map(datasetName).join(", ")}…`);
+    setState("routing", t("status.joining", { list: chain.map(datasetName).join(", ") }));
     await new Promise((r) => setTimeout(r, 0)); // let the status paint
     if (token !== computeToken) return undefined;
     const { bundle, networks } = mergeBundles(parts.map((p) => ({ id: p.id, bundle: p.bundle, label: datasetName(p.id) })), network!.borders.links);
     joined = merged = { key, bundle, engine: new RouteEngine(bundle.snapshot, { ...engineOpts(bundle), networks }) };
   }
-  return { engine: joined.engine, datasets: chain, ops };
+  return { engine: joined.engine, datasets: chain, ops, via: passes };
 }
 
 async function compute(token: number): Promise<void> {
-  const { from, to } = selection;
+  const { from, to, via = [], unknownVia } = selection;
   if (!network || !from || !to) return;
   try {
-    const found = await engineFor(from, to, token);
+    if (unknownVia?.length) throw new Error(t("route.viaUnknown", { codes: unknownVia.join(", ") }));
+    const found = await engineFor(from, to, via, token);
     if (!found) return;
     const { engine, datasets, ops } = found;
     const t0 = performance.now();
-    result = { ...engine.route(ops[0], ops[1]), engine, datasets };
+    result = { ...engine.route(ops[0], ops[1], found.via), engine, datasets };
     const warning = await extendWithPlugins(result, engine.snapshot, datasets);
     if (token !== computeToken) return;
     void drawPluginOverlays(engine.snapshot, result.routebook.route);
@@ -730,7 +763,7 @@ async function compute(token: number): Promise<void> {
       driveStart = undefined;
     }
     updateProvenance(result.datasets);
-    setState("routed", `${(result.routebook.length / 1000).toFixed(1)} km, ${result.routebook.items.length} items (${ms} ms)${warning ? `. ${warning}` : ""}`);
+    setState("routed", `${t("status.routed", { km: fmtNumber(result.routebook.length / 1000, 1), items: result.routebook.items.length, ms })}${warning ? `. ${warning}` : ""}`);
   } catch (e) {
     if (token !== computeToken) return;
     result = undefined;
@@ -752,7 +785,7 @@ async function extendWithPlugins(routed: Routed, snapshot: RouteEngine["snapshot
     return undefined;
   } catch (e) {
     console.warn("RouteBook plugin failed", e);
-    return `Plugin items left out: ${e instanceof Error ? e.message : String(e)}`;
+    return t("plugins.leftOut", { error: e instanceof Error ? e.message : String(e) });
   }
 }
 
@@ -828,7 +861,7 @@ function drawSchematic(): void {
   if (!result) {
     const d = document.createElement("p");
     d.className = "sch-empty";
-    d.textContent = "Choose a route to see its schematic track layout: the route as a straight line, with every track around it in its own lane.";
+    d.textContent = t("sch.empty");
     schematicScroll.replaceChildren(d);
     return;
   }
@@ -852,12 +885,12 @@ function drawSchematic(): void {
     const { heuristic, solved } = result.engine.schematics(result, solver, (partial, done, total) => {
       if (schematic !== entry) return;
       entry.latest = partial;
-      show("refining", `Refining the layout… ${done} of ${total} station areas`);
+      show("refining", t("sch.refiningCount", { done, total }));
       timer ||= window.setTimeout(redraw, 500);
     });
     entry.layout = heuristic;
     schematic = entry;
-    show("heuristic", "Refining the layout…", "The quick layout is shown first; each station area is replaced by the solver's layout when it is ready.");
+    show("heuristic", t("sch.refining"), t("sch.refiningTip"));
     void solved.then((layout) => {
       if (schematic !== entry) return;
       window.clearTimeout(timer);
@@ -865,14 +898,14 @@ function drawSchematic(): void {
       const windows = layout.windows ?? [];
       const kept = windows.filter((w) => w.status !== "solved" && w.status !== "time-limit");
       const limited = windows.filter((w) => w.status === "time-limit").length;
-      const km = (w: { from: number; to: number }) => `km ${(Math.max(0, w.from) / 1000).toFixed(1)}`;
+      const km = (w: { from: number; to: number }) => `km ${fmtNumber(Math.max(0, w.from) / 1000, 1)}`;
       if (kept.length)
         show(
           "partial",
-          `${kept.length} of ${windows.length} station areas keep the quick layout`,
-          `The solver gave no layout for the station areas at ${kept.map(km).join(", ")}; they are drawn with the quick layout, which lets more tracks cross.`,
+          t("sch.keptQuick", { kept: kept.length, total: windows.length }),
+          t("sch.noSolverLayout", { list: kept.map(km).join(", ") }),
         );
-      else show("solved", "", limited ? `${limited} station area(s) show the best layout found within the time limit.` : "");
+      else show("solved", "", limited ? tn("sch.timeLimit", limited) : "");
       redraw();
     });
   }
@@ -983,7 +1016,7 @@ function intro(): HTMLElement {
   if (shown && ready && ready.level === "unusable") {
     const p = document.createElement("p");
     p.className = "intro-warn";
-    p.textContent = `⚠ No route is possible in ${shown.name}: ${ready.detail ?? ready.label}`;
+    p.textContent = t("status.noRouteIn", { name: shown.name, detail: ready.detail ?? ready.label });
     d.append(p);
   }
   // the examples of the chosen dataset, or of every dataset on offer that has some
@@ -992,11 +1025,11 @@ function intro(): HTMLElement {
   if (examples.length) {
     const p = document.createElement("p");
     p.className = "muted";
-    p.append("Examples: ");
+    p.append(t("search.examples"));
     examples.forEach((e, i) => {
       if (i) p.append(" · ");
       const a = document.createElement("a");
-      const q = new URLSearchParams({ ...(DATASETS.length > 1 ? { dataset: e.dataset } : {}), from: e.from, to: e.to });
+      const q = new URLSearchParams({ ...(ENV !== ENVS[0] ? { env: ENV.key } : {}), ...(DATASETS.length > 1 ? { dataset: e.dataset } : {}), from: e.from, to: e.to });
       a.href = `?${q}`;
       a.textContent = e.label ?? `${e.from} → ${e.to}`;
       p.append(a);
@@ -1043,8 +1076,8 @@ function attachAutocomplete(input: HTMLInputElement, role: "from" | "to"): void 
         const n = document.createElement("span");
         n.textContent = op.name;
         const c = document.createElement("small");
-        c.textContent = `${FILTER ? op.uopid : `${op.uopid} · ${datasetName(op.dataset)}`}${op.routable ? "" : " · not on the track network"}`;
-        if (!op.routable) li.title = "No position on the track network in RINF: a route cannot start or end here";
+        c.textContent = `${FILTER ? op.uopid : `${op.uopid} · ${datasetName(op.dataset)}`}${op.routable ? "" : ` · ${t("search.notOnNetwork")}`}`;
+        if (!op.routable) li.title = t("search.notRoutable");
         li.append(n, c);
         li.addEventListener("mousedown", (e) => {
           e.preventDefault();
@@ -1110,7 +1143,7 @@ function buildFilters(): void {
       drawRoutebook();
       drawSchematic();
     });
-    label.append(cb, document.createTextNode(` ${KIND_LABELS[kind] ?? kind}`));
+    label.append(cb, document.createTextNode(` ${kindLabel(kind)}`));
     box.append(label);
   }
 }
@@ -1121,6 +1154,7 @@ $("swap").addEventListener("click", () => {
   delete selection.to;
   if (to) selection.from = to;
   if (from) selection.to = from;
+  if (selection.via) selection.via = [...selection.via].reverse();
   fromInput.value = selection.from?.name ?? "";
   toInput.value = selection.to?.name ?? "";
   update();
@@ -1128,6 +1162,7 @@ $("swap").addEventListener("click", () => {
 $("clear").addEventListener("click", () => {
   delete selection.from;
   delete selection.to;
+  clearVia();
   fromInput.value = toInput.value = "";
   update();
 });
@@ -1162,15 +1197,18 @@ if (CONFIG.title) {
   document.title = CONFIG.title;
   renderBrand($("brand"), CONFIG.title);
 }
+// a tab, a bookmark or a print of UAT data must not pass for the published register
+if (ENV.key !== "prod") document.title = `${document.title} (${ENV.label})`;
 followSystemTheme();
 const themeBtn = $("theme");
 function syncThemeButton(): void {
   const dark = currentTheme() === "dark";
   themeBtn.setAttribute("aria-pressed", String(dark));
-  themeBtn.title = dark ? "Switch to the light theme" : "Switch to the dark theme";
+  themeBtn.title = dark ? t("theme.toLight") : t("theme.toDark");
 }
 themeBtn.addEventListener("click", () => setTheme(currentTheme() === "dark" ? "light" : "dark"));
 $("help-btn").addEventListener("click", () => openHelp({ onDatasets: () => $("datasets-btn").click() }));
+installLanguagePicker($("lang-select") as HTMLSelectElement);
 onThemeChange(() => {
   syncThemeButton();
   paintMap();
@@ -1183,7 +1221,7 @@ if (CONFIG.privacy?.url) {
   const box = $("privacy");
   const link = box.querySelector("a")!;
   link.href = CONFIG.privacy.url;
-  link.textContent = CONFIG.privacy.label || "Privacy";
+  link.textContent = CONFIG.privacy.label || t("app.privacy");
   box.hidden = false;
 }
 
@@ -1197,7 +1235,7 @@ function buildDatasetPicker(): void {
   select.replaceChildren();
   const all = document.createElement("option");
   all.value = "all";
-  all.textContent = "All networks";
+  all.textContent = t("networks.all");
   all.selected = FILTER === undefined;
   select.append(all);
   for (const d of DATASETS) {
@@ -1215,13 +1253,35 @@ function buildDatasetPicker(): void {
 buildDatasetPicker();
 
 /**
+ * The environment switch next to the brand, as in RINF Atlas, when the server has more than one
+ * (PROD and UAT). Another environment is other data from the start, so switching reloads the app;
+ * the route and the view stay, as operational points keep their codes in both.
+ */
+function buildEnvironmentSwitch(): void {
+  document.body.dataset.env = ENV.key;
+  if (ENVS.length < 2) return;
+  const select = $<HTMLSelectElement>("env-select");
+  select.replaceChildren(...ENVS.map((e) => Object.assign(document.createElement("option"), { value: e.key, textContent: e.label, title: describeEnvironment(e), selected: e === ENV })));
+  select.title = describeEnvironment(ENV);
+  select.closest<HTMLElement>(".env")!.hidden = false;
+  select.onchange = () => {
+    const url = new URL(location.href);
+    if (select.value === ENVS[0]!.key) url.searchParams.delete("env");
+    else url.searchParams.set("env", select.value);
+    url.searchParams.delete("play");
+    location.assign(url);
+  };
+}
+buildEnvironmentSwitch();
+
+/**
  * Limit the map and the search to one dataset (undefined: all). With an index this is a filter; a data
  * folder without one holds a single bundle, so another dataset means a reload.
  */
 function openDataset(id: string | undefined): void {
   if (network?.fromBundle && id !== network.fromBundle) {
     const url = new URL(location.href);
-    for (const k of ["from", "to", "at", "play", "country"]) url.searchParams.delete(k);
+    for (const k of ["from", "to", "via", "at", "play", "country"]) url.searchParams.delete(k);
     url.searchParams.set("dataset", id ?? "all");
     location.assign(url);
     return;
@@ -1252,15 +1312,15 @@ function buildDatasetsButton(): void {
     btn.append(Object.assign(document.createElement("b"), { textContent: current.name }));
     btn.append(` RINF ${current.publishedAt ? fmtDate(current.publishedAt) : current.fetchedAt ? `fetched ${fmtDate(current.fetchedAt)}` : ""}`.trimEnd());
   } else {
-    btn.append(Object.assign(document.createElement("b"), { textContent: "All networks" }));
+    btn.append(Object.assign(document.createElement("b"), { textContent: t("networks.all") }));
     const latest = CATALOGUE.datasets.map((d) => d.publishedAt).filter((d): d is string => !!d).sort().at(-1);
-    if (latest) btn.append(` RINF up to ${fmtDate(latest)}`);
+    if (latest) btn.append(` ${t("networks.upTo", { date: fmtDate(latest) })}`);
   }
   if (summary.label && CATALOGUE.datasets.length > 1) {
     const badge = document.createElement("span");
     badge.className = `badge${summary.problems ? " warn" : summary.updating ? " updating" : ""}`;
     badge.textContent = summary.label;
-    if (summary.updating) badge.title = `${summary.updating} dataset${summary.updating === 1 ? "" : "s"} being updated`;
+    if (summary.updating) badge.title = tn("networks.updating", summary.updating);
     btn.append(" ", badge);
   }
   btn.hidden = false;
@@ -1271,7 +1331,7 @@ function buildDatasetsButton(): void {
     if (r.level === "unusable" || r.level === "limited") {
       const warn = document.createElement("span");
       warn.className = `badge ${r.level === "unusable" ? "warn" : "updating"}`;
-      warn.textContent = r.level === "unusable" ? "⚠ cannot route" : "few signals";
+      warn.textContent = r.level === "unusable" ? t("networks.cannotRoute") : t("networks.fewSignals");
       warn.title = r.detail ?? r.label;
       btn.append(" ", warn);
     }
@@ -1280,12 +1340,12 @@ function buildDatasetsButton(): void {
     if (unusable) {
       const warn = document.createElement("span");
       warn.className = "badge warn";
-      warn.textContent = `⚠ ${unusable} cannot route`;
-      warn.title = `${unusable} dataset${unusable === 1 ? "" : "s"} without what Routebook needs in RINF; see the Routing column`;
+      warn.textContent = t("networks.cannotRouteCount", { count: unusable });
+      warn.title = tn("networks.unusable", unusable);
       btn.append(" ", warn);
     }
   }
-  btn.onclick = () => openDatasetsDialog(CATALOGUE, { ...(currentId ? { current: currentId } : {}), ...(network ? { borders: network.borders } : {}), routable, atlasUrl: CONFIG.atlasUrl, onOpen: openDataset });
+  btn.onclick = () => openDatasetsDialog(CATALOGUE, { ...(currentId ? { current: currentId } : {}), ...(network ? { borders: network.borders } : {}), routable, atlasUrl: CONFIG.atlasUrl, environment: ENV, onOpen: openDataset });
 }
 
 /** Operational points with a position on the track network, per dataset, from the network index. */
@@ -1319,15 +1379,16 @@ function updateProvenance(dataset: string | string[] | undefined = FILTER): void
       imName: listed?.imName ?? loaded?.imName,
     };
   }).filter((l): l is { text: string; imName: string | undefined } => !!l);
+  const envNote = ENV.key !== "prod" ? t("meta.acceptance", { env: ENV.label }) : "";
   if (lines.length) {
     // one line per dataset the route runs through, in travel order
-    $("meta").textContent = lines.map((l) => l.text).join(" · ");
+    $("meta").textContent = envNote + lines.map((l) => l.text).join(" · ");
     const ims = [...new Set(lines.map((l) => l.imName).filter((n): n is string => !!n))];
     $("rinf-credit").textContent = rinfAttribution(credit(ims.length ? ims.join(", ") : undefined), { html: false });
   } else {
     const withData = DATASETS.length;
     const latest = CATALOGUE.datasets.map((d) => d.publishedAt).filter((d): d is string => !!d).sort().at(-1);
-    $("meta").textContent = `${withData} RINF dataset${withData === 1 ? "" : "s"}${latest ? `, ERA publications up to ${fmtDate(latest)}` : ""}${CATALOGUE.checkedAt ? `, checked ${fmtDate(CATALOGUE.checkedAt, true)}` : ""}`;
+    $("meta").textContent = `${envNote}${tn("meta.datasets", withData)}${latest ? t("meta.publishedUpTo", { date: fmtDate(latest) }) : ""}${CATALOGUE.checkedAt ? t("meta.checked", { date: fmtDate(CATALOGUE.checkedAt, true) }) : ""}`;
     $("rinf-credit").textContent = rinfAttribution(credit(network ? imNamesOf(network) : undefined), { html: false });
   }
 }
@@ -1340,7 +1401,7 @@ function fitNetwork(): void {
   map.fitBounds(b, { padding: 30, duration: 0, maxZoom: 9 });
 }
 
-setState("loading", "Loading the RINF network…");
+setState("loading", t("app.loading"));
 const stylePromise = new Promise<void>((resolve) => {
   if (map.isStyleLoaded()) resolve();
   else map.once("style.load", () => resolve());
@@ -1348,10 +1409,12 @@ const stylePromise = new Promise<void>((resolve) => {
 
 /** The network index, or, for a data folder without one, the one bundle it holds (the old single-dataset mode). */
 async function loadIndexOrBundle(): Promise<Network> {
-  const indexed = await loadNetwork(BASE);
+  const indexed = await loadNetwork(DATA, fetch, lang());
   if (indexed && indexed.ops.length) return indexed;
+  // another environment has no bundle of its own to fall back on until its first sync is done
+  if (ENV !== ENVS[0] && !DATASETS.length) throw new Error(t("app.noEnvData", { env: ENV.label, prod: ENVS[0]!.label }));
   const id = pickDataset(DATASETS, FILTER ?? params.get("dataset") ?? params.get("country"), CONFIG.defaultDataset);
-  const bundle = await loadBundle(`${BASE}${id}`);
+  const bundle = await loadBundle(`${DATA}${id}`, fetch, lang());
   engines.set(id, { engine: new RouteEngine(bundle.snapshot, engineOpts(bundle)), bundle });
   FILTER = id;
   return networkFromBundle(id, bundle.snapshot);
@@ -1371,6 +1434,12 @@ Promise.all([loadIndexOrBundle(), stylePromise])
     const to = findByCode(net, params.get("to"), from?.dataset ?? FILTER);
     if (from) selection.from = from;
     if (to) selection.to = to;
+    // the points a route given in the address must pass (a plan from RINF Routing): an unknown one is an error, not left out
+    const viaCodes = (params.get("via") ?? "").split(",").map((c) => c.trim()).filter(Boolean);
+    const via = viaCodes.map((c) => findByCode(net, c, from?.dataset ?? FILTER));
+    const unknown = viaCodes.filter((_, i) => !via[i]);
+    if (from && to && via.length) selection.via = via.filter((op): op is IndexOp => !!op);
+    if (from && to && unknown.length) selection.unknownVia = unknown;
     fromInput.value = from?.name ?? "";
     toInput.value = to?.name ?? "";
     setState("ready");

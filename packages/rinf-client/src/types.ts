@@ -36,6 +36,29 @@ export interface OperationalPoint {
   points: Array<TopoPosition & Partial<KmPosition>>;
   /** OP area on the micro topology (era:NetAreaReference). */
   areas: TopoInterval[];
+  /** era:opName per language tag ("" for an untagged name), when RINF tags it. */
+  names?: Record<string, string>;
+  /** Language of `name`, after localizeSnapshot picked it; absent when unknown. */
+  nameLang?: string;
+}
+
+/** Fixed installations for servicing trains on a siding (RINF 1.2.2.0.4). */
+export type Servicing = "toiletDischarge" | "externalCleaning" | "waterRestocking" | "refuelling" | "sandRestocking" | "electricShoreSupply";
+
+/** A platform edge along a running track (era:PlatformEdge, TSI OPE D2 2.3.5 to 2.3.8). */
+export interface Platform {
+  id: string;
+  label?: string;
+  /** era:platformId */
+  ident?: string;
+  /** usable length, metres (era:lengthOfPlatform) */
+  length?: number;
+  /** era:platformHeight, as RINF labels it (e.g. "550 mm") */
+  height?: string;
+  /** era:hasPlatformCurvature */
+  curved?: boolean;
+  /** where it lies on the micro topology (its net reference) */
+  areas?: TopoInterval[];
 }
 
 export interface Line {
@@ -95,12 +118,18 @@ export interface Track {
    * parameter name (TRACK_PARAM_KEYS): the value as RINF labels it, several values joined by ", ".
    */
   params?: Record<string, string>;
+  /** The code list concepts (SKOS IRIs) behind a parameter's value, by key: localizeSnapshot reads their labels in the user's language. */
+  paramConcepts?: Record<string, string[]>;
   /** Parameters the IM declares not applicable here (era:notApplicable), by the same keys. */
   notApplicable?: string[];
   /** Parameters the IM declares not yet available (era:notYetAvailable), by the same keys. */
   notYetAvailable?: string[];
   /** Phase and system separations on the track, placed by line km. */
   separations?: Separation[];
+  /** Platform edges along the track. */
+  platforms?: Platform[];
+  /** Sidings: the fixed servicing installations the IM says exist (TSI OPE D2 2.3.10). */
+  servicing?: Servicing[];
 }
 
 /** A phase separation (era:PhaseInfo) or system separation (era:SystemSeparationInfo) on a track. */
@@ -127,6 +156,8 @@ export interface PointFeature extends TopoPosition, Partial<KmPosition> {
   /** SKOS concept IRI of era:signalType. */
   signalType?: string;
   direction?: Direction;
+  /** signals: metres to the danger point the signal protects (era:relativeDistanceDangerPoint) */
+  dangerPoint?: number;
 }
 
 export interface Tunnel {
@@ -139,7 +170,11 @@ export interface Tunnel {
   end: TopoPosition & Partial<KmPosition>;
   /** Elements covered by the tunnel (all tracks), from its era:NetAreaReference. */
   areas: TopoInterval[];
+  /** Safety details (TSI OPE D2 3.2.3), as for section parameters: yes/no as "Yes"/"No", documents as "name <url>". */
+  details?: Partial<Record<TunnelDetail, string>>;
 }
+
+export type TunnelDetail = "walkway" | "evacuationPoints" | "emergencyPlan" | "fireCategory" | "nationalFireCategory" | "doc";
 
 export interface SnapshotMeta {
   endpoint: string;
@@ -197,4 +232,6 @@ export interface Snapshot {
   tunnels: Tunnel[];
   /** Micro element geometry: [lon, lat] vertices from origin to end. */
   geometry: Record<string, Array<[number, number]>>;
+  /** skos:prefLabel per language of the code list concepts the dataset uses: [concept IRI, { lang: label }]. */
+  labels?: Array<[string, Record<string, string>]>;
 }

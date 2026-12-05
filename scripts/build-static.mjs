@@ -24,6 +24,10 @@ export function buildStatic(dist, { config = loadConfig(), log = console.warn } 
   };
   const staticConfig = { ...config, basemaps: (config.basemaps ?? []).filter(keep), overlays: (config.overlays ?? []).filter(keep) };
   if (dropped.length) log(`Static build: layer(s) ${dropped.join(", ")} need the server's tile proxy and are left out.`);
+  // the build holds PROD's bundles only (data/web): another environment needs the server
+  const envs = (config.environments ?? []).filter((e) => e.key === "prod");
+  if ((config.environments ?? []).length > envs.length) log("Static build: only the PROD data is in the build; the other RINF environments need the server and are left out.");
+  staticConfig.environments = envs.length ? envs : [{ key: "prod", label: "PROD" }];
   const written = ["config.json"];
   if (staticConfig.privacy?.html) {
     writeFileSync(resolve(dist, "privacy.html"), privacyPage(staticConfig.privacy, staticConfig.title));

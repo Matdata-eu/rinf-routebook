@@ -1,0 +1,9 @@
+# Fixed installations for servicing trains (TSI OPE D2 2.3.10, RINF 1.2.2.0.4) the IM states as
+# present (true) on a track, usually a siding of an operational point.
+# {{graph}} is replaced by the country named graph IRI (Norway: <http://data.europa.eu/949/graph/0076>).
+PREFIX era:  <http://data.europa.eu/949/>
+
+SELECT ?track ?installation WHERE { GRAPH {{graph}} {
+  VALUES ?installation { era:hasToiletDischarge era:hasExternalCleaning era:hasWaterRestocking era:hasRefuelling era:hasSandRestocking era:hasElectricShoreSupply }
+  ?track a era:Track ; ?installation true .
+} }

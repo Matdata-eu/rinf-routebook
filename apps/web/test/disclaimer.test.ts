@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { acceptDisclaimer, acceptanceKey, defaultDisclaimer, disclaimerAccepted, resolveDisclaimer } from "../src/disclaimer.js";
+import { useCatalogue } from "../src/i18n/index.js";
+import { LEGAL_KEYS, acceptDisclaimer, acceptanceKey, defaultDisclaimer, disclaimerAccepted, resolveDisclaimer } from "../src/disclaimer.js";
 
 describe("disclaimer", () => {
   it("is on by default, names the publisher, and can be switched off", () => {
@@ -30,5 +31,18 @@ describe("disclaimer", () => {
     expect(disclaimerAccepted(d, storage)).toBe(true);
     expect(acceptanceKey(d)).not.toBe(acceptanceKey({ ...d, title: "Other" }));
     expect(acceptanceKey(d)).toMatch(/^2026-10-17:/);
+  });
+
+  it("keeps the legal texts in English whatever the language, and marks which parts are the default wording", () => {
+    useCatalogue(Object.fromEntries(LEGAL_KEYS.map((k) => [k, "übersetzt"])));
+    try {
+      const d = resolveDisclaimer({ publisher: "Matdata" })!;
+      expect([d.banner, d.title, ...d.text, d.print].join(" ")).not.toContain("übersetzt");
+      expect(d.text.join(" ")).toContain("Matdata accepts no liability");
+      expect(d.english).toEqual({ banner: true, title: true, text: true, print: true });
+      expect(resolveDisclaimer({ banner: "Testinstanz", text: ["Nur dies."] })!.english).toEqual({ banner: false, title: true, text: false, print: true });
+    } finally {
+      useCatalogue({});
+    }
   });
 });

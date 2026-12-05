@@ -1,4 +1,5 @@
 import type { Routebook, RoutebookItem } from "@routebook/routebook";
+import { t } from "./i18n/index.js";
 
 /**
  * Turns routebook items into strip rows: the speed and gradient in force are
@@ -65,27 +66,19 @@ export function gradientColor(g: number | undefined): string {
   return g > 0 ? `hsl(40 90% ${92 - t * 40}%)` : `hsl(200 70% ${92 - t * 40}%)`;
 }
 
-export const KIND_LABELS: Record<string, string> = {
-  origin: "Origin",
-  destination: "Destination",
-  op: "Operational point",
-  border: "Infrastructure manager change",
-  line: "Line",
-  change: "Section parameter change",
-  speed: "Speed",
-  gradient: "Gradient",
-  tunnel: "Tunnel",
-  separation: "Phase / system separation",
-  signal: "Signal",
-  switch: "Switch",
-  kmPost: "Km post",
-  levelCrossing: "Level crossing",
-  missing: "Missing data",
-};
+const KINDS = ["origin", "destination", "op", "border", "line", "change", "speed", "gradient", "tunnel", "separation", "signal", "switch", "kmPost", "levelCrossing", "missing"] as const;
 
-export const QUALITY_LABELS: Record<RoutebookItem["quality"], { short: string; title: string }> = {
-  rinf: { short: "R", title: "From RINF" },
-  derived: { short: "D", title: "Derived from RINF data" },
-  approximate: { short: "≈", title: "Approximate position or value" },
-  missing: { short: "!", title: "Not available in RINF" },
-};
+/** The item kinds the routebook shows, in their usual order. */
+export const ITEM_KINDS: readonly string[] = KINDS;
+
+/** The name of an item kind, in the user's language. */
+export function kindLabel(kind: string): string {
+  return (KINDS as readonly string[]).includes(kind) ? t(`kind.${kind as (typeof KINDS)[number]}`) : kind;
+}
+
+const QUALITY_SHORT: Record<RoutebookItem["quality"], string> = { rinf: "R", derived: "D", approximate: "≈", missing: "!" };
+
+/** The quality letter of an item and its explanation, in the user's language. */
+export function qualityLabel(q: RoutebookItem["quality"]): { short: string; title: string } {
+  return { short: QUALITY_SHORT[q], title: t(`quality.${q}`) };
+}

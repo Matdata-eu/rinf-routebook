@@ -1,0 +1,33 @@
+# Tunnel safety details for the route book (TSI OPE D2 3.2.3): walkways, evacuation and rescue points,
+# emergency plan, fire category of rolling stock required (TSI and national), tunnel documents.
+# {{graph}} is replaced by the country named graph IRI (Norway: <http://data.europa.eu/949/graph/0076>).
+# ?label is the SKOS preferred label of a concept value; ?docName the file name of a document.
+PREFIX era:  <http://data.europa.eu/949/>
+PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
+PREFIX skos: <http://www.w3.org/2004/02/skos/core#>
+
+SELECT ?t ?key ?v ?label ?docName WHERE {
+  GRAPH {{graph}} {
+    ?t a era:Tunnel .
+    {
+      VALUES (?key ?p) {
+        ("walkway" era:hasWalkway)
+        ("evacuationPoints" era:hasEvacuationAndRescuePoints)
+        ("emergencyPlan" era:hasEmergencyPlan)
+        ("fireCategory" era:rollingStockFireCategory)
+        ("nationalFireCategory" era:nationalRollingStockFireCategory)
+      }
+      ?t ?p ?v .
+    } UNION {
+      BIND ("doc" AS ?key)
+      ?t era:tunnelDocRef ?doc .
+      OPTIONAL { ?doc era:documentUrl ?url }
+      OPTIONAL { ?doc rdfs:label ?docName }
+      BIND (COALESCE(STR(?url), STR(?doc)) AS ?v)
+    }
+  }
+  OPTIONAL {
+    GRAPH <http://data.europa.eu/949/graph/rinf/skos> { ?v skos:prefLabel ?label }
+    FILTER (LANG(?label) = "en" || LANG(?label) = "")
+  }
+}

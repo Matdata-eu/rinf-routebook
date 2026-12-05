@@ -1,4 +1,5 @@
 import { PARAMS, PARAM_STATE_LABELS, energyOf, etcsOf, paramOf as trackParam, type ParamState, type Routebook, type RoutebookItem, type Stretch } from "@routebook/routebook";
+import { t, tx } from "./i18n/index.js";
 
 /**
  * The line strip: the route as vertical bands, one per topic, like a paper route book. This module
@@ -51,13 +52,17 @@ const stateOfKeys = (s: Stretch, keys: string[]): { state: ParamState; value?: s
 export const BANDS: BandDef[] = [
   {
     id: "speed",
-    label: "km/h",
+    get label() {
+      return t("band.speed");
+    },
     width: 52,
     read: (s) => (s.speed !== undefined ? { state: "value", value: String(s.speed) } : s.track ? paramOf(s, "speed") : { state: "noTrack" }),
   },
   {
     id: "energy",
-    label: "Energy",
+    get label() {
+      return t("band.energy");
+    },
     width: 60,
     read: (s) => {
       const v = energyOf(s);
@@ -67,7 +72,9 @@ export const BANDS: BandDef[] = [
   },
   {
     id: "classB",
-    label: "Class B",
+    get label() {
+      return t("band.classB");
+    },
     width: 56,
     read: (s) => paramOf(s, "protectionLegacy"),
     short: (v) => (v.length > 7 ? `${v.slice(0, 6)}…` : v),
@@ -158,13 +165,13 @@ export interface ParamRow {
 /** Everything the section card lists for a stretch: speed, then the section parameters, with their states. */
 export function sectionRows(s: Stretch): ParamRow[] {
   const speed: ParamRow = s.speed !== undefined
-    ? { key: "speed", label: "Maximum speed (track)", state: "value", value: `${s.speed} km/h`, rinf: "1.1.1.1.2.5" }
-    : { key: "speed", label: "Maximum speed (track)", ...paramOf(s, "speed"), rinf: "1.1.1.1.2.5" };
+    ? { key: "speed", label: t("param.speedTrack"), state: "value", value: `${s.speed} km/h`, rinf: "1.1.1.1.2.5" }
+    : { key: "speed", label: t("param.speedTrack"), ...paramOf(s, "speed"), rinf: "1.1.1.1.2.5" };
   return [
     speed,
     ...PARAMS.map((p) => {
       const v = paramOf(s, p.key);
-      return { key: p.key, label: p.label, state: v.state, ...(v.value !== undefined ? { value: p.unit && /^\d+$/.test(v.value) ? `${v.value} ${p.unit}` : v.value } : {}), rinf: p.rinf };
+      return { key: p.key, label: tx(p.label), state: v.state, ...(v.value !== undefined ? { value: p.unit && /^\d+$/.test(v.value) ? `${v.value} ${p.unit}` : v.value } : {}), rinf: p.rinf };
     }),
   ];
 }
@@ -180,8 +187,8 @@ export interface Coverage {
 export function routeCoverage(rb: Pick<Routebook, "stretches" | "length">): Coverage[] {
   const total = rb.length || 1;
   const rows: Array<{ key: string; label: string; read: (s: Stretch) => ParamState }> = [
-    { key: "speed", label: "Maximum speed", read: (s) => (s.speed !== undefined ? "value" : s.track ? paramOf(s, "speed").state : "noTrack") },
-    ...PARAMS.map((p) => ({ key: p.key, label: p.label, read: (s: Stretch) => paramOf(s, p.key).state })),
+    { key: "speed", label: t("param.speed"), read: (s) => (s.speed !== undefined ? "value" : s.track ? paramOf(s, "speed").state : "noTrack") },
+    ...PARAMS.map((p) => ({ key: p.key, label: tx(p.label), read: (s: Stretch) => paramOf(s, p.key).state })),
   ];
   return rows.map(({ key, label, read }) => {
     const shares = { value: 0, notApplicable: 0, notYetAvailable: 0, notPublished: 0, noTrack: 0 } as Record<ParamState, number>;
