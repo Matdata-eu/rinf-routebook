@@ -1,6 +1,7 @@
 import type { LayerSpecification, RasterLayerSpecification, RasterSourceSpecification, RequestParameters, VectorSourceSpecification } from "maplibre-gl";
 import { layers as protomapsLayers, namedFlavor } from "@protomaps/basemaps";
 import type { DisclaimerConfig } from "./disclaimer.js";
+import { t } from "./i18n/index.js";
 
 /**
  * Background maps and overlays.
@@ -115,7 +116,9 @@ export interface RuntimeConfig {
  */
 const osm: Basemap = {
   id: "map",
-  label: "Streets",
+  get label() {
+    return t("basemap.streets");
+  },
   source: {
     type: "raster",
     tiles: ["https://tile.openstreetmap.org/{z}/{x}/{y}.png"],
@@ -134,7 +137,9 @@ const osm: Basemap = {
  */
 const s2cloudless: Basemap = {
   id: "satellite",
-  label: "Satellite",
+  get label() {
+    return t("basemap.satellite");
+  },
   source: {
     type: "raster",
     tiles: ["https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless_3857/default/g/{z}/{y}/{x}.jpg"],
@@ -151,14 +156,16 @@ export const BUILTIN_BASEMAPS: readonly Basemap[] = [osm, s2cloudless];
 /** OpenRailwayMap's standard style: the railway infrastructure from OpenStreetMap, over any background (as in RINF Atlas). */
 const orm: Basemap & { visible: boolean; description: string } = {
   id: "orm",
-  label: "OpenRailwayMap",
-  description: "Railway infrastructure from OpenStreetMap, drawn over the background",
+  label: "OpenRailwayMap", // i18n-ignore (a name)
+  get description() {
+    return t("basemap.ormDescription");
+  },
   source: {
     type: "raster",
     tiles: ["a", "b", "c"].map((s) => `https://${s}.tiles.openrailwaymap.org/standard/{z}/{x}/{y}.png`),
     tileSize: 256,
     maxzoom: 19,
-    attribution: `Rail overlay: © <a href="https://www.openrailwaymap.org/">OpenRailwayMap</a> (CC-BY-SA 2.0)`,
+    attribution: `Rail overlay: © <a href="https://www.openrailwaymap.org/">OpenRailwayMap</a> (CC-BY-SA 2.0)`, // i18n-ignore (attribution as the licence asks)
   },
   paint: {},
   aerial: false,
@@ -267,8 +274,8 @@ export function pickBasemap(list: Basemap[], id: string | null | undefined, fall
 /** The glyphs and the font of the operational point labels: configured, else what the basemaps need. */
 export function labelFonts(config: RuntimeConfig, list: Basemap[]): { glyphs: string; font: string } {
   const vector = list.some((b) => b.vector);
-  if (config.glyphs) return { glyphs: config.glyphs, font: config.labelFont ?? (vector ? "Noto Sans Medium" : "Open Sans Semibold") };
-  return vector ? { glyphs: PROTOMAPS_GLYPHS, font: config.labelFont ?? "Noto Sans Medium" } : { glyphs: "https://demotiles.maplibre.org/font/{fontstack}/{range}.pbf", font: config.labelFont ?? "Open Sans Semibold" };
+  if (config.glyphs) return { glyphs: config.glyphs, font: config.labelFont ?? (vector ? "Noto Sans Medium" : "Open Sans Semibold") }; // i18n-ignore (font names)
+  return vector ? { glyphs: PROTOMAPS_GLYPHS, font: config.labelFont ?? "Noto Sans Medium" } : { glyphs: "https://demotiles.maplibre.org/font/{fontstack}/{range}.pbf", font: config.labelFont ?? "Open Sans Semibold" }; // i18n-ignore
 }
 
 /**

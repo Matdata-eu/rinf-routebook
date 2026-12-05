@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { LANGUAGES, detectLang } from "../src/i18n/languages.js";
-import { fmtNumber, setLangForTests, t, tx } from "../src/i18n/index.js";
+import { readFileSync } from "node:fs";
+import { en } from "../src/i18n/en.js";
+import { fmtNumber, setLangForTests, t, tn, tx } from "../src/i18n/index.js";
 import { kindLabel, qualityLabel } from "../src/strip.js";
 
 describe("languages", () => {
@@ -34,5 +36,24 @@ describe("languages", () => {
     expect(fmtNumber(1234.5, 1)).toBe("1.234,5");
     setLangForTests("en");
     expect(fmtNumber(1234.5, 1)).toBe("1,234.5");
+  });
+
+  it("picks plural forms by the language's rules", () => {
+    expect(tn("meta.datasets", 1)).toBe("1 RINF dataset");
+    expect(tn("meta.datasets", 3)).toBe("3 RINF datasets");
+    setLangForTests("pl", { "meta.datasets.one": "{count} zbiór", "meta.datasets.few": "{count} zbiory", "meta.datasets.many": "{count} zbiorów" });
+    expect([1, 3, 5].map((n) => tn("meta.datasets", n))).toEqual(["1 zbiór", "3 zbiory", "5 zbiorów"]);
+    setLangForTests("en");
+  });
+
+  it("names a message for every static text in index.html, with the same English", () => {
+    const html = readFileSync(new URL("../index.html", import.meta.url), "utf8");
+    const texts = [...html.matchAll(/data-i18n="([^"]+)"[^>]*>([^<]*)</g)].map((m) => [m[1], m[2]]);
+    const attrs = [...html.matchAll(/<[^>]*data-i18n-[^>]*>/g)].flatMap(([tag]) =>
+      [...tag.matchAll(/data-i18n-(title|aria-label|placeholder)="([^"]+)"/g)].map((m) => [m[2], new RegExp(`\\s${m[1]}="([^"]*)"`).exec(tag)?.[1]]),
+    );
+    expect(texts.length).toBeGreaterThan(15);
+    expect(attrs.length).toBeGreaterThan(15);
+    for (const [key, english] of [...texts, ...attrs]) expect([key, (en as Record<string, string>)[key!]]).toEqual([key, english]);
   });
 });

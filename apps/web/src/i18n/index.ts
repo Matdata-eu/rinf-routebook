@@ -1,7 +1,7 @@
-import { en, type Catalogue, type MessageKey } from "./en.js";
+import { en, type Catalogue, type MessageKey, type PluralKey } from "./en.js";
 import { LANGUAGES, LANG_STORAGE_KEY, detectLang, isLang, type Lang } from "./languages.js";
 
-export { LANGUAGES, detectLang, isLang, type Lang, type MessageKey };
+export { LANGUAGES, detectLang, isLang, type Lang, type MessageKey, type PluralKey };
 
 const storage = (): Storage | undefined => {
   try {
@@ -28,6 +28,14 @@ export function t(key: MessageKey, vars: Record<string, string | number> = {}): 
   return text.replace(/\{(\w+)\}/g, (m, k: string) => (vars[k] !== undefined ? String(vars[k]) : m));
 }
 
+/** A message with plural forms, picked by count in the current language ({count} is filled in). */
+export function tn(key: PluralKey, count: number, vars: Record<string, string | number> = {}): string {
+  const form = new Intl.PluralRules(current).select(count);
+  const all: Record<string, string | number> = { ...vars, count: fmtNumber(count) };
+  const text = catalogue[`${key}.${form}`] ?? catalogue[`${key}.other`] ?? (form === "one" ? en[`${key}.one` as MessageKey] : undefined) ?? en[`${key}.other` as MessageKey];
+  return (text ?? key).replace(/\{(\w+)\}/g, (m, k: string) => (all[k] !== undefined ? String(all[k]) : m));
+}
+
 /**
  * Text that comes from data or from the shared packages (parameter names, states, D2 element
  * titles, item kinds): translated by its English text, under the key "=<English text>", else as is.
@@ -39,6 +47,19 @@ export function tx(english: string): string {
 /** Numbers in the user's language (decimal comma where it is used). */
 export function fmtNumber(n: number, digits = 0): string {
   return n.toLocaleString(current, { minimumFractionDigits: digits, maximumFractionDigits: digits });
+}
+
+const STATIC_ATTRIBUTES = ["title", "aria-label", "placeholder"] as const;
+
+/**
+ * The page's own texts in the current language: elements in index.html name their message with
+ * data-i18n (text) and data-i18n-title / -aria-label / -placeholder. The English stays in the HTML.
+ */
+export function applyStaticTexts(root: ParentNode = document): void {
+  for (const node of root.querySelectorAll<HTMLElement>("[data-i18n]")) node.textContent = t(node.dataset.i18n as MessageKey);
+  for (const attr of STATIC_ATTRIBUTES) {
+    for (const node of root.querySelectorAll<HTMLElement>(`[data-i18n-${attr}]`)) node.setAttribute(attr, t(node.getAttribute(`data-i18n-${attr}`) as MessageKey));
+  }
 }
 
 /** Remember a new language and reload the page in it (?lang= in the URL, so a shared link keeps it). */

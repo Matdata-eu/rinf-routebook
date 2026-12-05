@@ -1,3 +1,5 @@
+import { t, type MessageKey } from "./i18n/index.js";
+
 /**
  * The RINF environment the app shows: PROD, the register ERA publishes, or UAT, ERA's acceptance
  * environment, where infrastructure managers test their uploads and ERA tries the next version of
@@ -15,10 +17,7 @@ export interface EnvironmentInfo {
 
 const LABELS: Record<string, string> = { prod: "PROD", uat: "UAT" };
 /** What each environment is, for the switch's tooltip and the Datasets dialog. */
-const DESCRIPTIONS: Record<string, string> = {
-  prod: "RINF as ERA publishes it (production)",
-  uat: "ERA's acceptance environment (UAT): test uploads and the next ontology version, not the published register",
-};
+const DESCRIPTIONS: Record<string, MessageKey> = { prod: "env.prod", uat: "env.uat" };
 
 /** The environments of a configuration, PROD alone when it names none. */
 export function environmentsOf(config: { environments?: Array<{ key?: unknown; label?: unknown }> | undefined }): EnvironmentInfo[] {
@@ -43,5 +42,5 @@ export function dataBase(base: string, env: Pick<EnvironmentInfo, "key">): strin
 }
 
 export function describeEnvironment(env: EnvironmentInfo): string {
-  return DESCRIPTIONS[env.key] ?? `RINF ${env.label}`;
+  return DESCRIPTIONS[env.key] ? t(DESCRIPTIONS[env.key]!) : `RINF ${env.label}`;
 }
