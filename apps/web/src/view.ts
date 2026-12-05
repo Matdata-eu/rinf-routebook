@@ -1,4 +1,4 @@
-import { D2_GROUP_LABELS, D2_STATE_LABELS, PARAM_STATE_LABELS, RINF_GAPS, d2Contents, type D2Group, type ParamState, type Routebook } from "@routebook/routebook";
+import { D2_GROUP_LABELS, D2_STATE_LABELS, PARAM_STATE_LABELS, RINF_GAPS, SERVICING_LABELS, d2Contents, platformText, type D2Group, type ParamState, type Routebook } from "@routebook/routebook";
 import { KIND_LABELS, QUALITY_LABELS, gradientColor, speedColor, stripRows } from "./strip.js";
 import { routeCoverage } from "./line-strip-model.js";
 import type { TimetableEntry } from "./timetable.js";
@@ -228,6 +228,9 @@ export function renderRoutebook(root: HTMLElement, rb: Routebook, opts: StripOpt
     label.append(el("span", "lbl", item.label ?? KIND_LABELS[item.kind] ?? item.kind));
     const extra: string[] = [];
     if (item.kind === "signal" && item.data?.signalType) extra.push(String(item.data.signalType));
+    if (item.kind === "signal" && typeof item.data?.dangerPoint === "number") extra.push(`danger point ${Math.round(item.data.dangerPoint as number)} m`);
+    if (Array.isArray(item.data?.platforms)) extra.push(`Platforms: ${(item.data.platforms as Parameters<typeof platformText>[0][]).map(platformText).join("; ")}`);
+    if (Array.isArray(item.data?.servicing)) extra.push(`Servicing: ${(item.data.servicing as Array<keyof typeof SERVICING_LABELS>).map((s) => SERVICING_LABELS[s]).join(", ")}`);
     if (item.kind === "tunnel" && item.data?.boundary) extra.push(String(item.data.boundary));
     if (item.kind === "tunnel" && typeof item.data?.length === "number") extra.push(`${Math.round(item.data.length as number)} m`);
     if (item.kind === "op" && item.data?.reference === "area-entry") extra.push("area entry");

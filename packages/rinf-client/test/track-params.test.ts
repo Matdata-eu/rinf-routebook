@@ -36,6 +36,19 @@ describe("section parameters", () => {
     { track: "t1", sep: "p1", kind: "phase", km: "8.8467E1", length: "54", pantographLowered: "false", switchOffBreaker: "true" },
     { track: "t1", sep: "p1", kind: "phase", km: "88.467" },
   ];
+  r.trackElements = [{ track: "t1", ne: "A" }, { track: "t2", ne: "B" }];
+  r.trackPlatforms = [
+    { pe: "pe1", label: "Spor 1", ident: "Plattform", length: "2.16E2", heightV: `${ERA}concepts/platform-heights/160`, height: "550 mm", ne: "A", startOff: "100", endOff: "316" },
+    { pe: "pe1", label: "Spor 1", ne: "A", startOff: "100", endOff: "316" },
+    { pe: "pe2", ne: "Z", startOff: "0", endOff: "50", curved: "true" },
+  ];
+  r.trackServicing = [
+    { track: "t2", installation: `${ERA}hasRefuelling` },
+    { track: "t2", installation: `${ERA}hasToiletDischarge` },
+    { track: "t2", installation: `${ERA}hasRefuelling` },
+    { track: "t2", installation: `${ERA}somethingElse` },
+  ];
+  r.trackParams.push({ track: "t1", key: "imCode", v: "0076" });
   const s = assembleSnapshot(r, meta);
   const [t1, t2] = s.tracks;
 
@@ -45,6 +58,7 @@ describe("section parameters", () => {
       energySupply: "AC 15kV-16.7Hz",
       raisedPantographs: "2 pantographs at least 250 m apart, up to 200 km/h",
       protectionLegacy: "LZB, PZB",
+      imCode: "0076",
     });
     // no label: the code at the end of the concept IRI
     expect(t2!.params).toEqual({ gauge: "30", bigMetalMass: "Present", trainIntegrity: "Not required", atoGrade: "GoA2", operationalRegime: "Double track" });
@@ -59,6 +73,16 @@ describe("section parameters", () => {
   it("reads separations once, with their flags", () => {
     expect(t1!.separations).toEqual([{ id: "p1", kind: "phase", km: 88.467, length: 54, pantographLowered: false, switchOffBreaker: true }]);
     expect(t2!.separations).toBeUndefined();
+  });
+
+  it("gives platform edges to the running tracks on their elements", () => {
+    expect(t1!.platforms).toEqual([{ id: "pe1", label: "Spor 1", ident: "Plattform", length: 216, height: "550 mm", areas: [{ ne: "A", start: 100, end: 316 }] }]);
+    expect(t2!.platforms).toBeUndefined();
+  });
+
+  it("reads the servicing installations stated as present", () => {
+    expect(t2!.servicing).toEqual(["refuelling", "toiletDischarge"]);
+    expect(t1!.servicing).toBeUndefined();
   });
 
   it("words the raised pantographs requirement", () => {

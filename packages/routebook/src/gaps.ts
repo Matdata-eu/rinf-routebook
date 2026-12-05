@@ -11,6 +11,7 @@ export const RINF_GAPS: Gap[] = [
     reason: "RINF only has era:maximumPermittedSpeed per track (one value per SoL/station track); no speed sections or speed-board positions.",
   },
   { field: "derailers", reason: "No derailer / catch point class in the ERA ontology." },
+  { field: "loops", reason: "No loop concept in the ERA ontology, and no property tagged with TSI OPE D2 2.2.1.2 or 2.3.9." },
   { field: "noStopZones", reason: "No general no-stop zone concept in RINF (era:lengthOfNonStoppingArea is unused)." },
   { field: "switchAttributes", reason: "era:Switch has only a label and position: no type, orientation or diverging speed." },
   { field: "signalId", reason: "era:signalId is not filled for Norway; the label carries the signal name." },

@@ -46,7 +46,8 @@ describe("TSI OPE D2 contents", () => {
   });
 
   it("says which elements RINF carries but Routebook doesn't show yet, and which RINF can't state", () => {
-    expect(row("2.3.5 – 2.3.8")).toMatchObject({ state: "later", source: { type: "later", part: 3 } });
+    expect(row("3.2.4")).toMatchObject({ state: "later", source: { type: "later", part: 4 } });
+    expect(row("2.3.5 – 2.3.8").state).toBe("none");
     expect(row("2.2.1.3").state).toBe("notInRinf");
   });
 

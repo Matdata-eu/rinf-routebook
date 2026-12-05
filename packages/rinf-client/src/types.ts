@@ -38,6 +38,25 @@ export interface OperationalPoint {
   areas: TopoInterval[];
 }
 
+/** Fixed installations for servicing trains on a siding (RINF 1.2.2.0.4). */
+export type Servicing = "toiletDischarge" | "externalCleaning" | "waterRestocking" | "refuelling" | "sandRestocking" | "electricShoreSupply";
+
+/** A platform edge along a running track (era:PlatformEdge, TSI OPE D2 2.3.5 to 2.3.8). */
+export interface Platform {
+  id: string;
+  label?: string;
+  /** era:platformId */
+  ident?: string;
+  /** usable length, metres (era:lengthOfPlatform) */
+  length?: number;
+  /** era:platformHeight, as RINF labels it (e.g. "550 mm") */
+  height?: string;
+  /** era:hasPlatformCurvature */
+  curved?: boolean;
+  /** where it lies on the micro topology (its net reference) */
+  areas?: TopoInterval[];
+}
+
 export interface Line {
   id: string;
   /** e.g. "B20-Drammensbanen" */
@@ -101,6 +120,10 @@ export interface Track {
   notYetAvailable?: string[];
   /** Phase and system separations on the track, placed by line km. */
   separations?: Separation[];
+  /** Platform edges along the track. */
+  platforms?: Platform[];
+  /** Sidings: the fixed servicing installations the IM says exist (TSI OPE D2 2.3.10). */
+  servicing?: Servicing[];
 }
 
 /** A phase separation (era:PhaseInfo) or system separation (era:SystemSeparationInfo) on a track. */
@@ -127,6 +150,8 @@ export interface PointFeature extends TopoPosition, Partial<KmPosition> {
   /** SKOS concept IRI of era:signalType. */
   signalType?: string;
   direction?: Direction;
+  /** signals: metres to the danger point the signal protects (era:relativeDistanceDangerPoint) */
+  dangerPoint?: number;
 }
 
 export interface Tunnel {

@@ -1,4 +1,4 @@
-import type { OperationalPoint, PointFeature, Snapshot, Track, Tunnel } from "@routebook/rinf-client";
+import type { OperationalPoint, Platform, PointFeature, Servicing, Snapshot, Track, Tunnel } from "@routebook/rinf-client";
 import type { EndpointMode, Route, RouteStep } from "@routebook/routing";
 import { RINF_GAPS } from "./gaps.js";
 import { fitKm, parseGradientProfile } from "./gradient.js";
@@ -70,6 +70,10 @@ export class RoutebookIndex {
   readonly lineOfTrack = new Map<string, string>();
   readonly lineLabel: Map<string, string>;
   readonly opsByNe = new Map<string, Array<{ op: OperationalPoint; start: number; end: number; km?: number; isPoint: boolean }>>();
+  /** Platform edges by element, with the part of the element they lie along. */
+  readonly platformsByNe = new Map<string, Array<{ platform: Platform; start: number; end: number }>>();
+  /** Fixed servicing installations per OP, from its sidings (by era:isPartOf or by lying in the OP's area). */
+  readonly servicingOfOp = new Map<string, Servicing[]>();
 
   constructor(readonly data: RoutebookData) {
     this.featuresByNe = groupBy(data.features, (f) => f.ne);
@@ -113,8 +117,32 @@ export class RoutebookIndex {
         this.opsByNe.set(r.ne, l);
       }
     }
+    const seenPlatforms = new Set<string>();
+    for (const t of data.tracks) {
+      for (const p of t.platforms ?? []) {
+        if (seenPlatforms.has(p.id)) continue;
+        seenPlatforms.add(p.id);
+        for (const a of p.areas ?? []) {
+          const l = this.platformsByNe.get(a.ne) ?? [];
+          l.push({ platform: p, start: a.start, end: a.end });
+          this.platformsByNe.set(a.ne, l);
+        }
+      }
+    }
+    const serviced = data.tracks.filter((t) => t.servicing?.length);
+    if (serviced.length) {
+      for (const op of data.ops) {
+        const area = new Set([...op.areas.map((a) => a.ne), ...op.points.map((p) => p.ne)]);
+        const found = new Set<Servicing>();
+        for (const t of serviced) if (t.partOf.includes(op.id) || t.elements.some((ne) => area.has(ne))) for (const s of t.servicing!) found.add(s);
+        if (found.size) this.servicingOfOp.set(op.id, [...found]);
+      }
+    }
   }
 }
+
+/** Platforms further than this from an operational point on the route are not given to it. */
+const PLATFORM_REACH = 3000;
 
 const lo = (s: RouteStep) => Math.min(s.from, s.to);
 const hi = (s: RouteStep) => Math.max(s.from, s.to);
@@ -144,6 +172,7 @@ export function buildRoutebook({ index, route, from, to, endpointModes }: BuildR
   push(undefined, { kind: "origin", distance: 0, label: from.name, quality: "rinf", source: from.id, data: { uopid: from.uopid } });
 
   const tunnelCover = new Map<string, { tunnel: Tunnel; min: number; max: number }>();
+  const platformsOnRoute = new Map<string, { platform: Platform; distance: number }>();
 
   // --- point features, tunnels and intermediate OPs, per step
   for (const step of route.steps) {
@@ -161,7 +190,7 @@ export function buildRoutebook({ index, route, from, to, endpointModes }: BuildR
         ...(f.label ? { label: f.label } : {}),
         quality: "rinf",
         source: f.id,
-        ...(f.kind === "signal" ? { data: { signalType: (code && SIGNAL_TYPES[code]) ?? code, direction: f.direction } } : {}),
+        ...(f.kind === "signal" ? { data: { signalType: (code && SIGNAL_TYPES[code]) ?? code, direction: f.direction, ...(f.dangerPoint !== undefined ? { dangerPoint: f.dangerPoint } : {}) } } : {}),
       });
     }
     for (const { tunnel, end } of index.tunnelEnds.get(step.ne) ?? []) {
@@ -176,6 +205,11 @@ export function buildRoutebook({ index, route, from, to, endpointModes }: BuildR
         source: tunnel.id,
         data: { ident: tunnel.ident, length: tunnel.length, rinfEnd: end },
       });
+    }
+    for (const ref of index.platformsByNe.get(step.ne) ?? []) {
+      const a = Math.max(ref.start, lo(step)), b = Math.min(ref.end, hi(step));
+      if (b < a - 1e-6 || platformsOnRoute.has(ref.platform.id)) continue;
+      platformsOnRoute.set(ref.platform.id, { platform: ref.platform, distance: (at(step, a) + at(step, b)) / 2 });
     }
     for (const ref of index.tunnelAreasByNe.get(step.ne) ?? []) {
       const a = Math.max(ref.start, lo(step)), b = Math.min(ref.end, hi(step));
@@ -354,6 +388,7 @@ export function buildRoutebook({ index, route, from, to, endpointModes }: BuildR
   for (const c of changeItems(mergeStretches(stretches))) push(undefined, c);
 
   push(undefined, { kind: "destination", distance: route.length, label: to.name, quality: "rinf", source: to.id, data: { uopid: to.uopid } });
+  addOpFacilities(items, index, [...platformsOnRoute.values()]);
 
   return {
     from,
@@ -365,6 +400,27 @@ export function buildRoutebook({ index, route, from, to, endpointModes }: BuildR
     stretches: mergeStretches(stretches),
     gaps: [...RINF_GAPS],
   };
+}
+
+/**
+ * TSI OPE D2 2.3.5 to 2.3.10 on the operational points of the route: the platforms the route passes
+ * (given to the nearest OP, in route order) and the servicing installations of the OP's sidings.
+ */
+function addOpFacilities(items: RoutebookItem[], index: RoutebookIndex, platforms: Array<{ platform: Platform; distance: number }>): void {
+  const ops = items.filter((i) => i.kind === "origin" || i.kind === "op" || i.kind === "destination");
+  const byOp = new Map<RoutebookItem, Array<{ platform: Platform; distance: number }>>();
+  for (const p of platforms) {
+    let best: RoutebookItem | undefined;
+    for (const op of ops) if (!best || Math.abs(op.distance - p.distance) < Math.abs(best.distance - p.distance)) best = op;
+    if (!best || Math.abs(best.distance - p.distance) > PLATFORM_REACH) continue;
+    byOp.set(best, [...(byOp.get(best) ?? []), p]);
+  }
+  for (const op of ops) {
+    const list = byOp.get(op)?.sort((a, b) => a.distance - b.distance).map(({ platform: { areas: _areas, ...p } }) => p);
+    const servicing = op.source ? index.servicingOfOp.get(op.source) : undefined;
+    if (!list?.length && !servicing?.length) continue;
+    op.data = { ...(op.data ?? {}), ...(list?.length ? { platforms: list } : {}), ...(servicing?.length ? { servicing } : {}) };
+  }
 }
 
 const sameList = (a: string[] | undefined, b: string[] | undefined) => (a ?? []).join("|") === (b ?? []).join("|");
