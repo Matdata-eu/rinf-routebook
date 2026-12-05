@@ -15,6 +15,8 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ### Fixed
 
+- **Fetching Norway** failed with "Cannot create a string longer than 0x1fffffe8 characters": the platform query joined every platform edge without a height to every label in ERA's code lists (1.16 million rows instead of 1,508). The height label is now looked up only where the edge has a height. Part of #16.
+
 - The Datasets dialog's **Atlas** links now open RINF Atlas filtered on the dataset (Atlas reads its state from the URL hash: `#env=…&ds=…`), in the same environment.
 
 - **Plugins run**: config.json `plugins` names ES modules (served by the deployment from `<data>/plugins/`, `ROUTEBOOK_PLUGINS_DIR`) that the web app loads at start-up; their item providers extend every routebook, their overlays are drawn on the map and `costModel` picks one of their cost models. A plugin that fails is skipped with a note, and the core routebook is still shown. The CLI takes `route --plugin <module>` and `--cost <plugin model>`. New guide `docs/plugins.md` and an example, `examples/plugins/km-markers.js`.
