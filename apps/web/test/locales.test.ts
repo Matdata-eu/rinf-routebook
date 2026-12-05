@@ -59,3 +59,10 @@ describe.each(files)("translation %s", (file) => {
     });
   }
 });
+
+describe("translations", () => {
+  it("cover every official EU language besides English", () => {
+    const have = new Set(files.map((f) => f.replace(/\.json$/, "")));
+    expect(LANGUAGES.map((l) => l.code as string).filter((c) => c !== "en" && !have.has(c))).toEqual([]);
+  });
+});

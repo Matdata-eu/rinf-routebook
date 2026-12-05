@@ -38,7 +38,7 @@ Routebook speaks the 24 official EU languages. English is the source (`apps/web/
 
 - `status` is `machine` while the file is machine-translated and nobody has checked it, `reviewed` once a native speaker has. In a machine file, `reviewed` lists the keys a reviewer has already checked. The language picker tells users when a language is still machine-translated.
 - Keys are those of `en.ts`. Texts from the shared packages (parameter names, D2 elements, RINF gaps, servicing kinds) are translated under `"=<English text>"`; `apps/web/src/i18n/sources.ts` lists them.
-- Keep every `{placeholder}`, and keep `<b>…</b>` and `<code>…</code>` in the help texts: move them where your grammar needs them, but don't drop them. Plural messages have one key per plural form of your language (`.one`, `.few`, `.many`, `.other`; see the CLDR plural rules).
+- Keep every `{placeholder}`, and keep `<b>…</b>` and `<code>…</code>` in the help texts: move them where your grammar needs them, but don't drop them. Plural messages have one key per plural form of your language (`.zero`, `.one`, `.two`, `.few`, `.many`, `.other`, as your language has them; see the CLDR plural rules).
 - Leave out what you can't translate: a missing key falls back to English.
 - Railway terms: use the words of your country's rulebook where they exist (the TSI OPE and RINF are published in every EU language on EUR-Lex). RINF and ERA identifiers (`era:…`), codes and units stay as they are.
 - `pnpm vitest run apps/web/test/locales.test.ts` checks your file (unknown keys, lost placeholders or tags). `I18N_REPORT=<code>` added to that command prints what the file still lacks, with the English.
