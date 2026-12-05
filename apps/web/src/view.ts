@@ -1,4 +1,4 @@
-import { PARAM_STATE_LABELS, type ParamState, type Routebook } from "@routebook/routebook";
+import { D2_GROUP_LABELS, D2_STATE_LABELS, PARAM_STATE_LABELS, RINF_GAPS, d2Contents, type D2Group, type ParamState, type Routebook } from "@routebook/routebook";
 import { KIND_LABELS, QUALITY_LABELS, gradientColor, speedColor, stripRows } from "./strip.js";
 import { routeCoverage } from "./line-strip-model.js";
 import type { TimetableEntry } from "./timetable.js";
@@ -102,6 +102,50 @@ function coverageBox(rb: Routebook): HTMLDetailsElement {
     table.append(row);
   }
   box.append(legend, table, el("p", "cov-note", "Share of the route length. Not applicable and not yet available are declared by the infrastructure manager in RINF; not published means RINF says nothing. Open the Strip view and click a section for the details."));
+  return box;
+}
+
+/**
+ * TSI OPE Appendix D2, element by element: shown, partly published, what the IM declares where there
+ * is no value, none on this route, not in Routebook yet, or not in RINF.
+ */
+export function d2Box(rb: Pick<Routebook, "items" | "stretches" | "length">): HTMLDetailsElement {
+  const box = el("details", "rb-d2");
+  const rows = d2Contents(rb);
+  const covered = rows.filter((r) => r.state === "shown" || r.state === "none").length;
+  box.append(el("summary", undefined, `Route book contents (TSI OPE D2): ${covered} of ${rows.length} covered`));
+  const gapReason = new Map(RINF_GAPS.map((g) => [g.field, g.reason]));
+  const groups = new Map<D2Group, typeof rows>();
+  for (const r of rows) groups.set(r.group, [...(groups.get(r.group) ?? []), r]);
+  for (const [group, items] of groups) {
+    box.append(el("h4", "d2-group", D2_GROUP_LABELS[group]));
+    const list = el("ul", "d2-rows");
+    for (const r of items) {
+      const li = el("li", `d2-row d2-${r.state}`);
+      li.dataset.d2 = r.id;
+      const text = el("span", "d2-text");
+      text.append(el("span", "d2-id", r.id), document.createTextNode(` ${r.title}`));
+      const notes: string[] = [];
+      if (r.shares) {
+        notes.push(
+          (Object.keys(r.shares) as ParamState[])
+            .filter((st) => r.shares![st] >= 0.0005)
+            .map((st) => `${PARAM_STATE_LABELS[st]} ${Math.round(r.shares![st] * 100)}%`)
+            .join(", "),
+        );
+      }
+      if (r.state === "later" && r.source.type === "later") notes.push("RINF has it; Routebook will show it in a later version");
+      if (r.state === "later" && r.source.type !== "later") notes.push("This dataset was fetched before Routebook read section parameters");
+      if (r.source.type === "gap") notes.push(gapReason.get(r.source.field) ?? "");
+      if (r.note) notes.push(r.note);
+      const kept = notes.filter(Boolean);
+      if (kept.length) text.append(el("small", undefined, kept.join(" · ")));
+      li.append(text, el("span", `d2-state d2-st-${r.state}`, D2_STATE_LABELS[r.state]));
+      list.append(li);
+    }
+    box.append(list);
+  }
+  box.append(el("p", "cov-note", "Appendix D2 of the TSI OPE (Reg. (EU) 2019/773) lists what the infrastructure manager provides for the route book. Not applicable and not yet available are declared by the IM in RINF; not published means RINF says nothing. None on this route means Routebook reads it and RINF lists none here."));
   return box;
 }
 
@@ -212,7 +256,7 @@ export function renderRoutebook(root: HTMLElement, rb: Routebook, opts: StripOpt
     strip.append(li);
   }
 
-  root.append(head, legend, gaps, ...(rb.stretches?.length ? [coverageBox(rb)] : []), strip);
+  root.append(head, legend, gaps, d2Box(rb), ...(rb.stretches?.length ? [coverageBox(rb)] : []), strip);
 }
 
 export function markSelected(root: HTMLElement, index: number): void {

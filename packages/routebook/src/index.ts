@@ -4,3 +4,4 @@ export { parseGradientProfile, fitKm, type GradientBreak } from "./gradient.js";
 export { RINF_GAPS } from "./gaps.js";
 export { formatRoutebook } from "./format.js";
 export * from "./params.js";
+export * from "./d2.js";

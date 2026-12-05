@@ -1,0 +1,56 @@
+import { describe, expect, it } from "vitest";
+import { D2_ELEMENTS, RINF_GAPS, d2Contents, type RoutebookItem, type Stretch } from "@routebook/routebook";
+
+const item = (kind: RoutebookItem["kind"], distance: number): RoutebookItem => ({ kind, distance, quality: "rinf" });
+const items = [item("origin", 0), item("line", 0), item("signal", 400), item("tunnel", 1200), item("destination", 3000)];
+// three 1000 m stretches: GSM-R on the first two only; ETCS not applicable then level 2; nothing about radio elsewhere
+const stretches: Stretch[] = [
+  { start: 0, end: 1000, track: "T1", speed: 100, params: { gsmR: "BL3", energySupply: "AC", contactLine: "OCL" }, notApplicable: ["etcsLevel", "etcsBaseline"], notYetAvailable: ["maxTrainCurrent"] },
+  { start: 1000, end: 2000, track: "T2", speed: 100, params: { gsmR: "BL3", energySupply: "AC", contactLine: "OCL" }, notApplicable: ["etcsLevel", "etcsBaseline"], notYetAvailable: ["maxTrainCurrent"] },
+  { start: 2000, end: 3000, track: "T3", params: { energySupply: "AC", contactLine: "OCL", etcsLevel: "2", etcsBaseline: "3" }, notYetAvailable: ["maxTrainCurrent"] },
+];
+const rb = { items, stretches, length: 3000 };
+const row = (id: string, title?: string) => d2Contents(rb).find((r) => r.id === id && (!title || r.title.startsWith(title)))!;
+
+describe("TSI OPE D2 contents", () => {
+  it("lists each element once, with the blank rows left out", () => {
+    const keys = D2_ELEMENTS.map((e) => `${e.id} ${e.title}`);
+    expect(new Set(keys).size).toBe(keys.length);
+    for (const blank of ["3.1.5", "3.1.6", "3.2.6", "3.2.8"]) expect(D2_ELEMENTS.some((e) => e.id.split(" / ").includes(blank))).toBe(false);
+    for (const e of D2_ELEMENTS) if (e.source.type === "gap") expect(RINF_GAPS.map((g) => g.field)).toContain((e.source as { field: string }).field);
+  });
+
+  it("shows items that are on the route, and says when RINF lists none", () => {
+    expect(row("2.2.3").state).toBe("shown");
+    expect(row("3.2.3", "Tunnels: location").state).toBe("shown");
+    expect(row("3.3.5 / 3.3.6").state).toBe("none");
+    expect(row("2.1.1").state).toBe("shown");
+  });
+
+  it("gives section parameters their share of the route", () => {
+    expect(row("3.3.1").state).toBe("shown");
+    // an element with several parameters counts each of them
+    expect(d2Contents({ ...rb, stretches: stretches.map((s) => ({ ...s, params: { energySupply: "AC" } })) }).find((r) => r.id === "3.3.1")!.shares!.value).toBeCloseTo(0.5);
+    const gsm = row("3.1.7", "GSM-R version");
+    expect(gsm.state).toBe("partly");
+    expect(gsm.shares!.value).toBeCloseTo(2 / 3);
+    expect(gsm.shares!.notPublished).toBeCloseTo(1 / 3);
+    expect(row("3.3.2").state).toBe("notYetAvailable");
+    expect(row("3.4.4", "Other radio").state).toBe("notPublished");
+    expect(row("3.1.4").state).toBe("partly");
+  });
+
+  it("counts ETCS not applicable on part of the route as declared", () => {
+    const etcs = d2Contents({ ...rb, stretches: stretches.map((s) => ({ ...s, params: { ...s.params, protectionLegacy: "ATC" } })) }).find((r) => r.id === "3.2.7")!;
+    expect(etcs.state).toBe("shown");
+  });
+
+  it("says which elements RINF carries but Routebook doesn't show yet, and which RINF can't state", () => {
+    expect(row("2.3.5 – 2.3.8")).toMatchObject({ state: "later", source: { type: "later", part: 3 } });
+    expect(row("2.2.1.3").state).toBe("notInRinf");
+  });
+
+  it("doesn't call parameters unpublished on a bundle without section parameters", () => {
+    expect(d2Contents({ items, length: 3000 }).find((r) => r.id === "3.3.1")!.state).toBe("later");
+  });
+});
