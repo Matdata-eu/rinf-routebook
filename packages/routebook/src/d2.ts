@@ -1,3 +1,4 @@
+import type { Platform, Servicing } from "@routebook/rinf-client";
 import { PARAM_STATE_LABELS, paramOf, type ParamState } from "./params.js";
 import type { ItemKind, Routebook, Stretch } from "./types.js";
 
@@ -24,6 +25,7 @@ export const D2_GROUP_LABELS: Record<D2Group, string> = {
  * How Routebook fills a D2 element:
  * - route: always there once there is a route (the route itself, its sections of line)
  * - items: routebook items of these kinds
+ * - opData: what the route's operational point items carry under data[field]
  * - params: section parameters of the tracks the route runs on (stretches)
  * - speed: the track's maximum permitted speed (stretches)
  * - later: RINF carries it, Routebook doesn't read it yet (the part of issue #16 that adds it)
@@ -32,6 +34,7 @@ export const D2_GROUP_LABELS: Record<D2Group, string> = {
 export type D2Source =
   | { type: "route" }
   | { type: "items"; kinds: ItemKind[] }
+  | { type: "opData"; field: "platforms" | "servicing" }
   | { type: "params"; keys: string[] }
   | { type: "speed" }
   | { type: "later"; part: number }
@@ -48,21 +51,21 @@ export interface D2Element {
 }
 
 export const D2_ELEMENTS: D2Element[] = [
-  { id: "1.1", title: "Infrastructure manager code on each element", group: "general", source: { type: "later", part: 3 } },
+  { id: "1.1", title: "Infrastructure manager code", group: "general", source: { type: "params", keys: ["imCode"] } },
   { id: "2.1.1", title: "Sections of line", group: "map", source: { type: "route" }, note: "Map view" },
   { id: "2.1.2", title: "Operational points", group: "map", source: { type: "items", kinds: ["origin", "op", "destination"] }, note: "Map view and routebook list" },
   { id: "2.2.1.1", title: "Running lines (national line, track)", group: "lines", source: { type: "items", kinds: ["line"] } },
   { id: "2.2.1.1", title: "Normal running direction of the track", group: "lines", source: { type: "params", keys: ["trackDirection"] } },
-  { id: "2.2.1.2 / 2.3.9", title: "Loops", group: "lines", source: { type: "later", part: 3 } },
+  { id: "2.2.1.2 / 2.3.9", title: "Loops", group: "lines", source: { type: "gap", field: "loops" } },
   { id: "2.2.1.3", title: "Catch and trap points", group: "lines", source: { type: "gap", field: "derailers" } },
   { id: "2.2.1.4", title: "Sidings", group: "lines", source: { type: "route" }, note: "Schematic view (track type)" },
   { id: "2.2.2", title: "Principal locations", group: "lines", source: { type: "items", kinds: ["origin", "op", "destination"] } },
   { id: "2.2.3", title: "Fixed signals: location, type, name", group: "lines", source: { type: "items", kinds: ["signal"] } },
   { id: "2.3.1 / 2.3.2", title: "Operational point: unique id (UOPID) and type", group: "ops", source: { type: "items", kinds: ["origin", "op", "destination"] } },
-  { id: "2.3.3", title: "Signals protecting danger points inside operational points", group: "ops", source: { type: "later", part: 3 } },
+  { id: "2.3.3", title: "Signals protecting danger points inside operational points", group: "ops", source: { type: "items", kinds: ["signal"] }, note: "With the distance to the danger point where RINF gives it" },
   { id: "2.3.4", title: "Tracks and switches", group: "ops", source: { type: "items", kinds: ["switch"] }, note: "Schematic view" },
-  { id: "2.3.5 – 2.3.8", title: "Platforms: id, length, height, curvature", group: "ops", source: { type: "later", part: 3 } },
-  { id: "2.3.10", title: "Fixed servicing installations", group: "ops", source: { type: "later", part: 3 } },
+  { id: "2.3.5 – 2.3.8", title: "Platforms: id, length, height, curvature", group: "ops", source: { type: "opData", field: "platforms" } },
+  { id: "2.3.10", title: "Fixed servicing installations", group: "ops", source: { type: "opData", field: "servicing" } },
   { id: "3.1.1 / 3.1.2", title: "Section of line extremities", group: "lineGeneral", source: { type: "items", kinds: ["origin", "op", "destination"] } },
   { id: "3.1.3", title: "Lineside distance indications", group: "lineGeneral", source: { type: "items", kinds: ["kmPost"] }, note: "Positions only; frequency and appearance come later" },
   { id: "3.1.4", title: "Maximum permitted speed", group: "lineGeneral", source: { type: "speed" }, note: "Per track; RINF has no speed profile" },
@@ -155,6 +158,8 @@ export function d2Contents(rb: Pick<Routebook, "items" | "stretches" | "length">
         return { ...e, state: "shown" };
       case "items":
         return { ...e, state: src.kinds.some((k) => kinds.has(k)) ? "shown" : "none" };
+      case "opData":
+        return { ...e, state: rb.items.some((i) => (i.kind === "op" || i.kind === "origin" || i.kind === "destination") && Array.isArray(i.data?.[src.field]) && (i.data![src.field] as unknown[]).length > 0) ? "shown" : "none" };
       case "later":
         return { ...e, state: "later" };
       case "gap":
@@ -171,4 +176,20 @@ export function d2Contents(rb: Pick<Routebook, "items" | "stretches" | "length">
       }
     }
   });
+}
+
+export const SERVICING_LABELS: Record<Servicing, string> = {
+  toiletDischarge: "toilet discharge",
+  externalCleaning: "external cleaning",
+  waterRestocking: "water",
+  refuelling: "refuelling",
+  sandRestocking: "sand",
+  electricShoreSupply: "shore supply",
+};
+
+/** "Spor 4: 216 m, 550 mm, curved" (TSI OPE D2 2.3.5 to 2.3.8). */
+export function platformText(p: Omit<Platform, "areas">): string {
+  const facts = [p.length !== undefined ? `${Math.round(p.length)} m` : undefined, p.height, p.curved ? "curved" : undefined].filter(Boolean);
+  const name = p.label ?? p.ident ?? "Platform";
+  return facts.length ? `${name}: ${facts.join(", ")}` : name;
 }

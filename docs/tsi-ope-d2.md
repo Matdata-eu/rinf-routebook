@@ -2,13 +2,20 @@
 
 Appendix D2 of the TSI OPE (Reg. (EU) 2019/773 as amended by 2023/1693) lists what the infrastructure manager provides to the railway undertaking for the route book. The ERA ontology tags each RINF property with the D2 row it serves (`era:tsiOPEAppendixD2Index`). This table lists those properties and whether Routebook reads them; the key in brackets is the section parameter in `packages/routebook/src/params.ts`.
 
-Source: ERA ontology `ontology.ttl`, commit 7ac6de18 (2026-11-23) of [era-ontology](https://gitlab.com/era-europa-eu/public/interoperable-data-programme/era-ontology/era-ontology). The routebook panel shows the state of each row per route (`D2_ELEMENTS` and `d2Contents` in `packages/routebook/src/d2.ts`). "Part 3" and "part 4" are the later parts of issue #16.
+Source: ERA ontology `ontology.ttl`, commit 7ac6de18 (2026-11-23) of [era-ontology](https://gitlab.com/era-europa-eu/public/interoperable-data-programme/era-ontology/era-ontology). The routebook panel shows the state of each row per route (`D2_ELEMENTS` and `d2Contents` in `packages/routebook/src/d2.ts`). "Part 4" is the last part of issue #16.
 
 Rows 3.1.5, 3.1.6, 3.2.6 and 3.2.8 are blank in the regulation; the ontology still tags `specialAreaType` with 3.2.6.
 
+How the data hangs together, checked on rinf-plus for Norway (0076) on 2026-12-05:
+
+- Platform edges (`era:PlatformEdge`) have no link to a track or an OP; nothing points at them. Routebook places them by their `era:netReference` and gives them to the running tracks on the same elements; the routebook gives each platform the route passes to the nearest operational point. Their label (e.g. "Hensetn.plf.4") says more than `era:platformId` ("Plattform").
+- The servicing installations (`era:hasToiletDischarge` and the others, RINF 1.2.2.0.4, not tagged with a D2 row in the ontology) sit on `era:Siding`, which is `era:isPartOf` the OP. Routebook gives an OP the installations of the sidings that are part of it or lie in its area.
+- The infrastructure manager is `era:infrastructureManager` (an `OrganisationRole`), whose `era:roleOf` body has the `era:organisationCode`. `era:imCode` is not published anywhere.
+- No dataset publishes `era:platformEdge`, `era:siding`, `era:atoGradeAutomation` or `era:specialAreaType`. Norway publishes no `era:operatingLanguage` or `era:operationalRegimeType`.
+
 | D2 | ERA property | Label | RINF index | On | Routebook reads it |
 | --- | --- | --- | --- | --- | --- |
-| 1.1 | `era:organisationCode` | organisation code | 1.1.0.0.0.1, 1.1.1.1.8.1, 1.2.1.0.0.1, 1.2.1.0.5.1, 1.2.1.0.6.1, 1.2.2.0.0.1, 1.2.2.0.5.1 | Body | part 3 |
+| 1.1 | `era:organisationCode` | organisation code | 1.1.0.0.0.1, 1.1.1.1.8.1, 1.2.1.0.0.1, 1.2.1.0.5.1, 1.2.1.0.6.1, 1.2.2.0.0.1, 1.2.2.0.5.1 | Body | yes (imCode, through `era:infrastructureManager` and `era:roleOf`) |
 | 2.1 | `era:digitalSchematicOverview` | Digital schematic overview | 1.2.0.0.0.7.2 | OperationalPoint | no |
 | 2.1 | `era:hasSchematicOverviewOPDigitalForm` | Schematic overview of the operational point in digital form | 1.2.0.0.0.7 | OperationalPoint | no |
 | 2.1 | `era:schematicOverviewOP` | Schematic overview of the operational point | 1.2.0.0.0.7.1 | OperationalPoint | no |
@@ -26,20 +33,20 @@ Rows 3.1.5, 3.1.6, 3.2.6 and 3.2.8 are blank in the regulation; the ontology sti
 | 2.2.2 | `era:primaryLocationCode` | Primary location code | 1.2.0.0.0.3 | PrimaryLocation | yes |
 | 2.2.2 | `era:uopid` | Unique OP ID | 1.2.0.0.0.2 | OperationalPoint | yes |
 | 2.2.2 | `geo:asWKT` | asWKT | 1.1.0.0.1.1, 1.1.1.0.1.1, 1.1.1.3.14.6, 1.2.0.0.0.5, 1.2.1.0.8.5 |  | yes |
-| 2.2.3 | `era:relativeDistanceDangerPoint` | Relative distance of the danger point | 1.1.1.3.14.4, 1.2.1.0.8.4 | Signal | part 3 |
+| 2.2.3 | `era:relativeDistanceDangerPoint` | Relative distance of the danger point | 1.1.1.3.14.4, 1.2.1.0.8.4 | Signal | yes (signal items) |
 | 2.2.3 | `era:signalId` | Name of signal | 1.1.1.3.14.1, 1.2.1.0.8.1 | Signal | label only (see RINF_GAPS) |
-| 2.2.3 | `era:signalOrientation` | Signal orientation | 1.1.1.3.14.3, 1.2.1.0.8.3 | CommonCharacteristicsSubset, Signal | part 3 |
+| 2.2.3 | `era:signalOrientation` | Signal orientation | 1.1.1.3.14.3, 1.2.1.0.8.3 | CommonCharacteristicsSubset, Signal | no (Routebook uses the net reference direction) |
 | 2.2.3 | `era:signalType` | Type of signal | 1.1.1.3.14.2, 1.2.1.0.8.2 | CommonCharacteristicsSubset, Signal | yes |
 | 2.3.1 | `era:opName` | Name of operational point | 1.2.0.0.0.1 | OperationalPoint | yes |
 | 2.3.2 | `era:opType` | Type of operational point | 1.2.0.0.0.4 | OperationalPoint | yes |
-| 2.3.3 | `era:relativeDistanceDangerPoint` | Relative distance of the danger point | 1.1.1.3.14.4, 1.2.1.0.8.4 | Signal | part 3 |
+| 2.3.3 | `era:relativeDistanceDangerPoint` | Relative distance of the danger point | 1.1.1.3.14.4, 1.2.1.0.8.4 | Signal | yes (signal items) |
 | 2.3.3 | `era:signalId` | Name of signal | 1.1.1.3.14.1, 1.2.1.0.8.1 | Signal | label only (see RINF_GAPS) |
-| 2.3.3 | `era:signalOrientation` | Signal orientation | 1.1.1.3.14.3, 1.2.1.0.8.3 | CommonCharacteristicsSubset, Signal | part 3 |
+| 2.3.3 | `era:signalOrientation` | Signal orientation | 1.1.1.3.14.3, 1.2.1.0.8.3 | CommonCharacteristicsSubset, Signal | no (Routebook uses the net reference direction) |
 | 2.3.3 | `era:signalType` | Type of signal | 1.1.1.3.14.2, 1.2.1.0.8.2 | CommonCharacteristicsSubset, Signal | yes |
-| 2.3.5 | `era:platformId` | Identification of platform | 1.2.1.0.6.2 | PlatformEdge | part 3 |
-| 2.3.6 | `era:lengthOfPlatform` | Usable length of platform | 1.2.1.0.6.4 | PlatformEdge | part 3 |
-| 2.3.7 | `era:platformHeight` | Height of platform | 1.2.1.0.6.5 | CommonCharacteristicsSubset, PlatformEdge | part 3 |
-| 2.3.8 | `era:hasPlatformCurvature` | Curvature of the platform | 1.2.1.0.6.8 | CommonCharacteristicsSubset, PlatformEdge | part 3 |
+| 2.3.5 | `era:platformId` | Identification of platform | 1.2.1.0.6.2 | PlatformEdge | yes (platforms) |
+| 2.3.6 | `era:lengthOfPlatform` | Usable length of platform | 1.2.1.0.6.4 | PlatformEdge | yes (platforms) |
+| 2.3.7 | `era:platformHeight` | Height of platform | 1.2.1.0.6.5 | CommonCharacteristicsSubset, PlatformEdge | yes (platforms) |
+| 2.3.8 | `era:hasPlatformCurvature` | Curvature of the platform | 1.2.1.0.6.8 | CommonCharacteristicsSubset, PlatformEdge | yes (platforms) |
 | 3.1.1 | `era:opStart` | Operational point at start of section of line | 1.1.0.0.0.3 | SectionOfLine | yes |
 | 3.1.2 | `era:opEnd` | Operational point at end of section of line | 1.1.0.0.0.4 | SectionOfLine | yes |
 | 3.1.3 | `era:linesideDistanceIndication` | Lineside distance indication | 1.1.1.0.0.3 | CommonCharacteristicsSubset, RunningTrack | part 4 |
@@ -50,9 +57,9 @@ Rows 3.1.5, 3.1.6, 3.2.6 and 3.2.8 are blank in the regulation; the ontology sti
 | 3.2.2 | `era:gradientProfile` | Gradient profile | 1.1.1.1.3.6 | CommonCharacteristicsSubset, RunningTrack | yes (approximate) |
 | 3.2.3 | `era:hasEvacuationAndRescuePoints` | Existence of evacuation and rescue points | 1.1.1.1.8.13, 1.2.1.0.5.11, 1.2.2.0.5.10 | CommonCharacteristicsSubset, Tunnel | part 4 |
 | 3.2.3 | `era:hasWalkway` | Existence of walkways | 1.1.1.1.8.12, 1.2.1.0.5.10, 1.2.2.0.5.9 | CommonCharacteristicsSubset, Tunnel | part 4 |
-| 3.2.3 | `era:lengthOfPlatform` | Usable length of platform | 1.2.1.0.6.4 | PlatformEdge | part 3 |
+| 3.2.3 | `era:lengthOfPlatform` | Usable length of platform | 1.2.1.0.6.4 | PlatformEdge | yes (platforms) |
 | 3.2.3 | `era:lengthOfSectionOfLine` | Length of section of line | 1.1.0.0.0.5 | SectionOfLine | yes |
-| 3.2.3 | `era:lengthOfSiding` | Usable length of siding | 1.2.2.0.2.1 | Siding | part 3 |
+| 3.2.3 | `era:lengthOfSiding` | Usable length of siding | 1.2.2.0.2.1 | Siding | no |
 | 3.2.3 | `era:lengthOfTunnel` | Length of tunnel | 1.1.1.1.8.7, 1.2.1.0.5.5, 1.2.2.0.5.5 | Tunnel | yes |
 | 3.2.3 | `era:rollingStockFireCategory` | Fire category of rolling stock required | 1.1.1.1.8.10, 1.2.1.0.5.7, 1.2.2.0.5.7 | CommonCharacteristicsSubset, Tunnel | part 4 |
 | 3.2.3 | `era:specialAreaType` | Special area type | 1.1.0.0.1.1 | SpecialArea | part 4 |

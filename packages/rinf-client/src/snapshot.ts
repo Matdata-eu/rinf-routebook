@@ -7,8 +7,10 @@ import type {
   KmPosition,
   NetRelation,
   OperationalPoint,
+  Platform,
   PointFeature,
   Separation,
+  Servicing,
   Snapshot,
   SnapshotMeta,
   Track,
@@ -94,6 +96,8 @@ export async function fetchSnapshot({ client, country, name, imName, onProgress,
     trackParams: await run("track-params"),
     trackStates: await run("track-states"),
     trackSeparations: await run("track-separations"),
+    trackPlatforms: await run("track-platforms"),
+    trackServicing: await run("track-servicing"),
     features: await run("features"),
     tunnels: await run("tunnels"),
     tunnelAreas: await run("tunnel-areas"),
@@ -125,7 +129,9 @@ export type RawResults = Record<
   Row[]
 > &
   // section parameters (FETCH_VERSION 3), absent in results gathered before
-  Partial<Record<"trackParams" | "trackStates" | "trackSeparations", Row[]>>;
+  Partial<Record<"trackParams" | "trackStates" | "trackSeparations", Row[]>> &
+  // platforms and OP sidings (FETCH_VERSION 6)
+  Partial<Record<"trackPlatforms" | "trackServicing", Row[]>>;
 
 /** The section parameters Routebook reads per track (track-params.rq), in display order. */
 export const TRACK_PARAM_KEYS = [
@@ -134,8 +140,18 @@ export const TRACK_PARAM_KEYS = [
   "atoGrade", "atoVersion", "atoComm",
   "gsmR", "legacyRadio",
   "gauge", "gauging", "lineCategory",
-  "eddyCurrentBraking", "magneticBraking", "trackDirection", "operationalRegime", "operatingLanguage",
+  "eddyCurrentBraking", "magneticBraking", "trackDirection", "operationalRegime", "operatingLanguage", "imCode",
 ] as const;
+
+/** Fixed installations for servicing trains, by their RINF property (1.2.2.0.4). */
+const SERVICING: Record<string, Servicing> = {
+  hasToiletDischarge: "toiletDischarge",
+  hasExternalCleaning: "externalCleaning",
+  hasWaterRestocking: "waterRestocking",
+  hasRefuelling: "refuelling",
+  hasSandRestocking: "sandRestocking",
+  hasElectricShoreSupply: "electricShoreSupply",
+};
 
 /** How a yes/no parameter reads (true, false). */
 const BOOLEAN_TEXT: Partial<Record<TrackParamKey, [string, string]>> = {
@@ -175,6 +191,7 @@ const STATE_KEYS: Record<string, string[]> = {
   trackDirection: ["trackDirection"],
   operationalRegimeType: ["operationalRegime"],
   operatingLanguage: ["operatingLanguage"],
+  infrastructureManager: ["imCode"],
   gsmRVersion: ["gsmR"],
   legacyRadioSystem: ["legacyRadio"],
   wheelSetGauge: ["gauge"],
@@ -201,9 +218,11 @@ export function raisedPantographsText(number?: string, distance?: string, speed?
  * phase and system separations. 4: net relations navigable one way only (AB, BA), which were
  * dropped before. 5: the TSI OPE D2 section parameters (regenerative braking, current at standstill,
  * eddy current and magnetic brakes, ATO, big metal masses, train integrity, degraded ETCS level,
- * running direction) and the section of line's operational regime and operating language.
+ * running direction) and the section of line's operational regime and operating language. 6: the
+ * infrastructure manager code, platform edges, the sidings' servicing installations and
+ * the signals' distance to the danger point.
  */
-export const FETCH_VERSION = 5;
+export const FETCH_VERSION = 6;
 
 /** A relation's era:navigability (…/Both, …/AB, …/BA, …/None): navigable, and in which direction only. */
 export function navigability(nav: string | undefined): Pick<NetRelation, "navigable" | "direction"> {
@@ -372,6 +391,7 @@ export function assembleSnapshot(
       ...(cleanLabel(row.label) ? { label: cleanLabel(row.label)! } : {}),
       ...(row.signalType ? { signalType: row.signalType } : {}),
       ...(direction ? { direction } : {}),
+      ...(kind === "signal" && num(row.danger) !== undefined ? { dangerPoint: num(row.danger)! } : {}),
       ...kmOf(row.km, row.offKm, row.lrs),
     });
   }
@@ -482,6 +502,44 @@ function assembleTrackParams(tracks: Map<string, Track>, r: RawResults): void {
     // a value wins over a statement about it
     const list = (t[field] ??= []);
     for (const k of keys) if (!t.params?.[k] && !list.includes(k)) list.push(k);
+  }
+  // platform edges, placed by their net reference, go to the running tracks on the same elements
+  const platforms = new Map<string, Platform>();
+  for (const row of r.trackPlatforms ?? []) {
+    const a = num(row.startOff), b = num(row.endOff);
+    if (!row.pe || !row.ne || a === undefined || b === undefined) continue;
+    let p = platforms.get(row.pe);
+    if (!p) {
+      const length = num(row.length), curved = bool(row.curved);
+      const height = cleanLabel(row.height) ?? row.heightV?.split("/").pop();
+      p = {
+        id: row.pe,
+        ...(cleanLabel(row.label) ? { label: cleanLabel(row.label)! } : {}),
+        ...(cleanLabel(row.ident) ? { ident: cleanLabel(row.ident)! } : {}),
+        ...(length !== undefined ? { length } : {}),
+        ...(height ? { height } : {}),
+        ...(curved !== undefined ? { curved } : {}),
+      };
+      platforms.set(row.pe, p);
+    }
+    const area = { ne: row.ne, start: Math.min(a, b), end: Math.max(a, b) };
+    if (!p.areas?.some((x) => x.ne === area.ne && x.start === area.start && x.end === area.end)) (p.areas ??= []).push(area);
+  }
+  if (platforms.size) {
+    const runningByNe = new Map<string, Track[]>();
+    for (const t of tracks.values()) {
+      if (t.kind !== "running") continue;
+      for (const ne of t.elements) runningByNe.set(ne, [...(runningByNe.get(ne) ?? []), t]);
+    }
+    for (const p of platforms.values()) {
+      for (const t of new Set((p.areas ?? []).flatMap((x) => runningByNe.get(x.ne) ?? []))) (t.platforms ??= []).push(p);
+    }
+  }
+  for (const row of r.trackServicing ?? []) {
+    const t = row.track && tracks.get(row.track);
+    const what = row.installation?.startsWith(ERA) ? SERVICING[row.installation.slice(ERA.length)] : undefined;
+    if (!t || !what || t.servicing?.includes(what)) continue;
+    (t.servicing ??= []).push(what);
   }
   for (const row of r.trackSeparations ?? []) {
     const t = row.track && tracks.get(row.track);
