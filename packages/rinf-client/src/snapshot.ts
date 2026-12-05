@@ -1,4 +1,4 @@
-import { SparqlClient, type Row } from "./sparql.js";
+import { SparqlClient, loadQuery, type Row } from "./sparql.js";
 import { parseWktLineString, wktPosition } from "./wkt.js";
 import { graphProvenance, type EraOptions } from "./era.js";
 import type {
@@ -111,6 +111,7 @@ export async function fetchSnapshot({ client, country, name, imName, onProgress,
     ...(name ? { name } : {}),
     ...(imName ? { imName } : {}),
   });
+  snapshot.labels = await conceptLabels(client, snapshot, onProgress);
   if (provenance) {
     const opts = { ...(typeof provenance === "object" ? provenance : {}), ...(onWarning ? { onWarning } : {}) };
     snapshot.meta.provenance = await graphProvenance(client.endpoint, client.graphs, opts);
@@ -132,6 +133,31 @@ export type RawResults = Record<
   Partial<Record<"trackParams" | "trackStates" | "trackSeparations", Row[]>> &
   // platforms and OP sidings (FETCH_VERSION 6)
   Partial<Record<"trackPlatforms" | "trackServicing", Row[]>>;
+
+/** Concepts per labels request: keeps the query well under the endpoint's size limits. */
+const LABEL_BATCH = 200;
+
+/** The labels in every language of the code list concepts the snapshot's section parameters use. */
+export async function conceptLabels(client: SparqlClient, snapshot: Pick<Snapshot, "tracks">, onProgress?: (step: string, rows: number) => void): Promise<Array<[string, Record<string, string>]>> {
+  const iris = [...new Set(snapshot.tracks.flatMap((t) => Object.values(t.paramConcepts ?? {}).flat()))].filter((i) => /^https?:\/\/[^\s<>"{}|\\^`]+$/.test(i)).sort();
+  if (!iris.length) return [];
+  const template = await loadQuery("concept-labels");
+  const labels = new Map<string, Record<string, string>>();
+  let count = 0;
+  for (let i = 0; i < iris.length; i += LABEL_BATCH) {
+    const rows = await client.select(template.replaceAll("{{concepts}}", iris.slice(i, i + LABEL_BATCH).map((c) => `<${c}>`).join(" ")));
+    count += rows.length;
+    for (const row of rows) {
+      if (!row.c || !row.label) continue;
+      const lang = row.labelLang ?? "";
+      const l = labels.get(row.c) ?? {};
+      if (!l[lang]) l[lang] = row.label;
+      labels.set(row.c, l);
+    }
+  }
+  onProgress?.("concept-labels", count);
+  return [...labels.entries()];
+}
 
 /** The section parameters Routebook reads per track (track-params.rq), in display order. */
 export const TRACK_PARAM_KEYS = [
@@ -220,9 +246,10 @@ export function raisedPantographsText(number?: string, distance?: string, speed?
  * eddy current and magnetic brakes, ATO, big metal masses, train integrity, degraded ETCS level,
  * running direction) and the section of line's operational regime and operating language. 6: the
  * infrastructure manager code, platform edges, the sidings' servicing installations and
- * the signals' distance to the danger point.
+ * the signals' distance to the danger point. 8: language tags of OP names, the code list concepts
+ * behind section parameter values and their labels in every language (labels.json).
  */
-export const FETCH_VERSION = 6;
+export const FETCH_VERSION = 8;
 
 /** A relation's era:navigability (…/Both, …/AB, …/BA, …/None): navigable, and in which direction only. */
 export function navigability(nav: string | undefined): Pick<NetRelation, "navigable" | "direction"> {
@@ -284,12 +311,14 @@ export function assembleSnapshot(
     const had = ops.get(row.op);
     if (had) {
       if (had.lon === undefined && p) Object.assign(had, p);
+      if (row.name && row.nameLang !== undefined && !had.names?.[row.nameLang]) had.names = { ...(had.names ?? {}), [row.nameLang]: row.name };
       continue;
     }
     ops.set(row.op, {
       id: row.op,
       uopid: row.uopid ?? "",
       name: row.name ?? "",
+      ...(row.name && row.nameLang ? { names: { [row.nameLang]: row.name } } : {}),
       ...(row.type ? { type: row.type } : {}),
       ...(p ?? {}),
       points: [],
@@ -471,6 +500,11 @@ function assembleTrackParams(tracks: Map<string, Track>, r: RawResults): void {
     const yesNo = BOOLEAN_TEXT[row.key as TrackParamKey];
     const flag = yesNo ? bool(row.v) : undefined;
     const text = flag !== undefined ? yesNo![flag ? 0 : 1] : cleanLabel(row.label) ?? (row.v.startsWith("http") ? row.v.split("/").pop()! : row.v);
+    if (flag === undefined && !row.key.endsWith("Doc") && row.v.startsWith("http")) {
+      const t = tracks.get(row.track)!;
+      const list = ((t.paramConcepts ??= {})[row.key] ??= []);
+      if (!list.includes(row.v)) list.push(row.v);
+    }
     const perTrack = values.get(row.track) ?? new Map<string, Set<string>>();
     const set = perTrack.get(row.key) ?? new Set<string>();
     set.add(text);

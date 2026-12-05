@@ -1,5 +1,5 @@
 import type { OperationalPoint, Snapshot } from "@routebook/rinf-client";
-import { expandIris, fromWebBundle, WEB_PARTS, type WebBundleMeta, type WebPart } from "@routebook/rinf-client/compact";
+import { OPTIONAL_WEB_PARTS, expandIris, fromWebBundle, localizeSnapshot, WEB_PARTS, type WebBundleMeta, type WebPart } from "@routebook/rinf-client/compact";
 import { borderRelations, type BorderLink } from "@routebook/rinf-client/network-index";
 import { RoutingGraph, opEndpoint, trackPreferenceCostModel, type CostModel } from "@routebook/routing";
 import { RoutebookIndex, addBorderItems, buildRoutebook, type NetworkLabels, type Routebook } from "@routebook/routebook";
@@ -24,7 +24,7 @@ export interface Bundle {
 }
 
 /** Load a web bundle (data/web/<country>/*.json) produced by `routebook fetch`. */
-export async function loadBundle(baseUrl: string, fetchImpl: typeof fetch = fetch): Promise<Bundle> {
+export async function loadBundle(baseUrl: string, fetchImpl: typeof fetch = fetch, lang = "en"): Promise<Bundle> {
   const parts = await Promise.all(
     WEB_PARTS.map(async (part) => {
       const res = await fetchImpl(`${baseUrl}/${part}.json`);
@@ -32,10 +32,21 @@ export async function loadBundle(baseUrl: string, fetchImpl: typeof fetch = fetc
       return [part, await res.json()] as const;
     }),
   );
+  // parts older bundles lack (labels.json: code list labels in every language)
+  const optional = await Promise.all(
+    OPTIONAL_WEB_PARTS.map((part) =>
+      fetchImpl(`${baseUrl}/${part}.json`)
+        .then((r) => (r.ok ? r.json() : undefined))
+        .catch(() => undefined)
+        .then((v) => [part, v] as const),
+    ),
+  );
   const switches = await fetchImpl(`${baseUrl}/switches.json`)
     .then((r) => (r.ok ? (r.json() as Promise<CompactSwitch[]>) : undefined))
     .catch(() => undefined);
-  const snapshot = fromWebBundle(Object.fromEntries(parts) as Record<WebPart, unknown>);
+  const raw = fromWebBundle({ ...Object.fromEntries(optional.filter(([, v]) => v !== undefined)), ...Object.fromEntries(parts) } as Record<WebPart, unknown>);
+  // OP names and code list values in the user's language, else English, else as published
+  const snapshot = localizeSnapshot(raw, lang);
   // switches.json uses the same IRI prefix tokens as the other parts
   const prefixes = (snapshot.meta as WebBundleMeta).prefixes ?? {};
   return { snapshot, ...(switches ? { switches: expandIris(switches, prefixes) } : {}) };

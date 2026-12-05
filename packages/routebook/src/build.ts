@@ -169,7 +169,7 @@ export function buildRoutebook({ index, route, from, to, endpointModes }: BuildR
     items.push(item);
   };
 
-  push(undefined, { kind: "origin", distance: 0, label: from.name, quality: "rinf", source: from.id, data: { uopid: from.uopid } });
+  push(undefined, { kind: "origin", distance: 0, label: from.name, quality: "rinf", source: from.id, data: { uopid: from.uopid, ...(from.nameLang ? { nameLang: from.nameLang } : {}) } });
 
   const tunnelCover = new Map<string, { tunnel: Tunnel; min: number; max: number }>();
   const platformsOnRoute = new Map<string, { platform: Platform; distance: number }>();
@@ -238,7 +238,7 @@ export function buildRoutebook({ index, route, from, to, endpointModes }: BuildR
         label: ref.op.name,
         quality: ref.isPoint ? "rinf" : "derived",
         source: ref.op.id,
-        data: { uopid: ref.op.uopid, type: ref.op.type?.split("/").pop(), reference: ref.isPoint ? "centre" : "area-entry" },
+        data: { uopid: ref.op.uopid, type: ref.op.type?.split("/").pop(), reference: ref.isPoint ? "centre" : "area-entry", ...(ref.op.nameLang ? { nameLang: ref.op.nameLang } : {}) },
       });
     }
   }
@@ -387,7 +387,7 @@ export function buildRoutebook({ index, route, from, to, endpointModes }: BuildR
 
   for (const c of changeItems(mergeStretches(stretches))) push(undefined, c);
 
-  push(undefined, { kind: "destination", distance: route.length, label: to.name, quality: "rinf", source: to.id, data: { uopid: to.uopid } });
+  push(undefined, { kind: "destination", distance: route.length, label: to.name, quality: "rinf", source: to.id, data: { uopid: to.uopid, ...(to.nameLang ? { nameLang: to.nameLang } : {}) } });
   addOpFacilities(items, index, [...platformsOnRoute.values()]);
 
   return {

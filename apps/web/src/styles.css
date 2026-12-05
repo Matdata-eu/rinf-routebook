@@ -680,3 +680,5 @@ body:not([data-env="prod"]) .env select { color: var(--amber-ink); background-co
 @media (max-width: 1000px) { body[data-view="strip"] .layout, body[data-view="schematic"] .layout { grid-template-rows: 72vh minmax(0, 1fr); } }
 /* offline (the service worker serves the saved app and data) */
 body.offline .status::after { content: " · Offline: routes and maps you opened before"; color: var(--amber-ink); }
+.lang-pick select { font: inherit; font-size: 14px; height: 36px; border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--surface-raised); color: var(--ink); padding: 0 var(--space-2); max-width: 9em; }
+@media (pointer: coarse) { .lang-pick select { min-height: 44px; } }

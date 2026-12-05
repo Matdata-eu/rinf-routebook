@@ -225,7 +225,11 @@ export function renderRoutebook(root: HTMLElement, rb: Routebook, opts: StripOpt
     li.append(sym);
 
     const label = el("span", "c-label");
-    label.append(el("span", "lbl", item.label ?? KIND_LABELS[item.kind] ?? item.kind));
+    const lbl = el("span", "lbl", item.label ?? KIND_LABELS[item.kind] ?? item.kind);
+    // names as the IM publishes them: their language for screen readers, and no browser translation
+    if (typeof item.data?.nameLang === "string") lbl.lang = item.data.nameLang;
+    if (item.kind === "origin" || item.kind === "op" || item.kind === "destination") lbl.translate = false;
+    label.append(lbl);
     const extra: string[] = [];
     if (item.kind === "signal" && item.data?.signalType) extra.push(String(item.data.signalType));
     if (item.kind === "signal" && typeof item.data?.dangerPoint === "number") extra.push(`danger point ${Math.round(item.data.dangerPoint as number)} m`);

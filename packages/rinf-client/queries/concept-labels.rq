@@ -1,0 +1,9 @@
+# The labels of ERA code list concepts in every language ERA publishes them in, for the concepts a
+# dataset uses (section parameter values). {{concepts}} is replaced by a list of concept IRIs; the
+# client runs this in batches. The language of ?label comes back as its tag (labelLang).
+PREFIX skos: <http://www.w3.org/2004/02/skos/core#>
+
+SELECT ?c ?label WHERE {
+  VALUES ?c { {{concepts}} }
+  GRAPH <http://data.europa.eu/949/graph/rinf/skos> { ?c skos:prefLabel ?label }
+}

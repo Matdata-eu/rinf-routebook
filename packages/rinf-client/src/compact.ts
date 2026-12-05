@@ -8,7 +8,11 @@
  */
 import type { Snapshot, SnapshotMeta } from "./types.js";
 
+export { pickLang, localizeSnapshot } from "./localize.js";
+
 export const WEB_PARTS = ["meta", "ops", "lines", "sols", "topology", "tracks", "features", "tunnels", "geometry"] as const;
+/** Parts a bundle may lack (written by older versions): the app loads them when they are there. */
+export const OPTIONAL_WEB_PARTS = ["labels"] as const;
 export type WebPart = (typeof WEB_PARTS)[number];
 
 export interface WebBundleMeta extends SnapshotMeta {
@@ -117,21 +121,23 @@ export function toWebBundle(
   for (const [id, coords] of Object.entries(snapshot.geometry ?? {})) {
     geometry[id] = simplifyLine(coords, tol).map(([x, y]) => [r5(x), r5(y)]);
   }
-  const out = {} as Record<WebPart, unknown>;
+  const out = {} as Record<WebPart, unknown> & Record<string, unknown>;
   for (const part of WEB_PARTS) {
     const value = part === "geometry" ? geometry : snapshot[part];
     out[part] = walk(value as unknown as Json, compact);
   }
   out.meta = { ...(out.meta as object), prefixes } satisfies Partial<WebBundleMeta>;
+  if (snapshot.labels?.length) out.labels = walk(snapshot.labels as unknown as Json, compact);
   const extras: Record<string, unknown> = {};
   for (const [name, value] of Object.entries(opts.extras ?? {})) extras[name] = compactIris(value, prefixes);
   return { ...out, ...extras };
 }
 
 /** Web bundle parts -> snapshot (IRIs restored). */
-export function fromWebBundle(parts: Record<WebPart, unknown>): Snapshot {
+export function fromWebBundle(parts: Record<WebPart, unknown> & Partial<Record<(typeof OPTIONAL_WEB_PARTS)[number], unknown>>): Snapshot {
   const prefixes = (parts.meta as WebBundleMeta).prefixes ?? {};
-  const out = {} as Record<WebPart, unknown>;
+  const out = {} as Record<string, unknown>;
   for (const part of WEB_PARTS) out[part] = part === "meta" ? parts.meta : expandIris(parts[part], prefixes);
+  for (const part of OPTIONAL_WEB_PARTS) if (parts[part] !== undefined) out[part] = expandIris(parts[part], prefixes);
   return out as unknown as Snapshot;
 }

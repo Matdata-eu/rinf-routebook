@@ -1,7 +1,7 @@
 import { mkdir, readFile, readdir, rename, rm, writeFile } from "node:fs/promises";
 import { constants as zlib, brotliCompressSync, gzipSync } from "node:zlib";
 import { basename, join } from "node:path";
-import { WEB_PARTS, expandIris, toWebBundle, type WebBundleMeta } from "./compact.js";
+import { OPTIONAL_WEB_PARTS, WEB_PARTS, expandIris, toWebBundle, type WebBundleMeta } from "./compact.js";
 import { BORDER_THRESHOLD_M, borderCandidates, datasetIndex, matchBorders, mergeIndexes, type DatasetIndex, type NetworkBordersIndex } from "./network-index.js";
 import { fingerprintsDiffer, imCodeOf, latestPublication } from "./era.js";
 import type { GraphProvenance, Snapshot, SnapshotMeta } from "./types.js";
@@ -68,7 +68,8 @@ export async function saveWebBundle(dir: string, snapshot: Snapshot, extras: Rec
   const parts = toWebBundle(snapshot, { extras });
   // the dataset's part of the network index (index/ops.json, index/sols.json), merged by writeDatasetIndex
   const index = datasetIndex(basename(dir), snapshot);
-  for (const part of [...WEB_PARTS, ...Object.keys(extras), "index"]) {
+  const optional = OPTIONAL_WEB_PARTS.filter((p) => parts[p] !== undefined);
+  for (const part of [...WEB_PARTS, ...optional, ...Object.keys(extras), "index"]) {
     const json = JSON.stringify(part === "index" ? index : parts[part]);
     const file = join(target, `${part}.json`);
     await writeFile(file, json);

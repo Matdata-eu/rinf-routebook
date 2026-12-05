@@ -36,6 +36,10 @@ export interface OperationalPoint {
   points: Array<TopoPosition & Partial<KmPosition>>;
   /** OP area on the micro topology (era:NetAreaReference). */
   areas: TopoInterval[];
+  /** era:opName per language tag ("" for an untagged name), when RINF tags it. */
+  names?: Record<string, string>;
+  /** Language of `name`, after localizeSnapshot picked it; absent when unknown. */
+  nameLang?: string;
 }
 
 /** Fixed installations for servicing trains on a siding (RINF 1.2.2.0.4). */
@@ -114,6 +118,8 @@ export interface Track {
    * parameter name (TRACK_PARAM_KEYS): the value as RINF labels it, several values joined by ", ".
    */
   params?: Record<string, string>;
+  /** The code list concepts (SKOS IRIs) behind a parameter's value, by key: localizeSnapshot reads their labels in the user's language. */
+  paramConcepts?: Record<string, string[]>;
   /** Parameters the IM declares not applicable here (era:notApplicable), by the same keys. */
   notApplicable?: string[];
   /** Parameters the IM declares not yet available (era:notYetAvailable), by the same keys. */
@@ -222,4 +228,6 @@ export interface Snapshot {
   tunnels: Tunnel[];
   /** Micro element geometry: [lon, lat] vertices from origin to end. */
   geometry: Record<string, Array<[number, number]>>;
+  /** skos:prefLabel per language of the code list concepts the dataset uses: [concept IRI, { lang: label }]. */
+  labels?: Array<[string, Record<string, string>]>;
 }

@@ -33,6 +33,7 @@ import { renderBrand } from "./brand.js";
 import { loadPlugins, showOverlays } from "./plugins.js";
 import { extendRoutebook, overlayLayers } from "@routebook/core-extensions";
 import { openHelp } from "./help.js";
+import { installLanguagePicker, lang } from "./i18n/index.js";
 import { dataBase, describeEnvironment, environmentsOf, pickEnvironment } from "./environment.js";
 import { currentTheme, followSystemTheme, mapColors, onThemeChange, setTheme, themedRasterPaint } from "./theme.js";
 
@@ -652,7 +653,7 @@ function loadEngine(id: string): Promise<{ engine: RouteEngine; bundle: Bundle }
   if (have) return Promise.resolve(have);
   let pending = loading.get(id);
   if (!pending) {
-    pending = loadBundle(`${DATA}${id}`)
+    pending = loadBundle(`${DATA}${id}`, fetch, lang())
       .then((bundle) => {
         const loaded = { engine: new RouteEngine(bundle.snapshot, engineOpts(bundle)), bundle };
         // keep the browser's memory in check: drop the datasets loaded longest ago, never the route's
@@ -1182,6 +1183,7 @@ function syncThemeButton(): void {
 }
 themeBtn.addEventListener("click", () => setTheme(currentTheme() === "dark" ? "light" : "dark"));
 $("help-btn").addEventListener("click", () => openHelp({ onDatasets: () => $("datasets-btn").click() }));
+installLanguagePicker($("lang-select") as HTMLSelectElement);
 onThemeChange(() => {
   syncThemeButton();
   paintMap();
@@ -1387,7 +1389,7 @@ async function loadIndexOrBundle(): Promise<Network> {
   // another environment has no bundle of its own to fall back on until its first sync is done
   if (ENV !== ENVS[0] && !DATASETS.length) throw new Error(`This RouteBook has no RINF ${ENV.label} data yet. Switch back to ${ENVS[0]!.label} for now.`);
   const id = pickDataset(DATASETS, FILTER ?? params.get("dataset") ?? params.get("country"), CONFIG.defaultDataset);
-  const bundle = await loadBundle(`${DATA}${id}`);
+  const bundle = await loadBundle(`${DATA}${id}`, fetch, lang());
   engines.set(id, { engine: new RouteEngine(bundle.snapshot, engineOpts(bundle)), bundle });
   FILTER = id;
   return networkFromBundle(id, bundle.snapshot);
