@@ -72,6 +72,8 @@ export interface Stretch {
   /** era:maximumPermittedSpeed of the running track, km/h */
   speed?: number;
   params?: Record<string, string>;
+  /** the published (English) text of the parameters shown in another language (Track.paramsEn) */
+  paramsEn?: Record<string, string>;
   notApplicable?: string[];
   notYetAvailable?: string[];
   /** line km at the start and the end, when km anchors allow an estimate */

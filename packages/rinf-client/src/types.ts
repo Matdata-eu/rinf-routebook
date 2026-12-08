@@ -120,6 +120,8 @@ export interface Track {
   params?: Record<string, string>;
   /** The code list concepts (SKOS IRIs) behind a parameter's value, by key: localizeSnapshot reads their labels in the user's language. */
   paramConcepts?: Record<string, string[]>;
+  /** The published (English) text of the parameters localizeSnapshot shows in another language, by key: for code that reads a value. */
+  paramsEn?: Record<string, string>;
   /** Parameters the IM declares not applicable here (era:notApplicable), by the same keys. */
   notApplicable?: string[];
   /** Parameters the IM declares not yet available (era:notYetAvailable), by the same keys. */

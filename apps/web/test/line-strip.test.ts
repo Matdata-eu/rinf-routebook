@@ -34,6 +34,17 @@ describe("line strip bands", () => {
     ]);
   });
 
+  it("reads the short form from the published text when the value shows in another language", () => {
+    const de: Stretch[] = [
+      { start: 0, end: 1000, track: "t1", params: { energySupply: "Wechselstrom 15 kV 16,7 Hz" }, paramsEn: { energySupply: "AC 15kV-16.7Hz" } },
+      { start: 1000, end: 2000, track: "t3", params: { contactLine: "Nicht elektrifiziert" }, paramsEn: { contactLine: "Not electrified" } },
+    ];
+    expect(bandSegments({ length: 2000, stretches: de }, band("energy")).map((s) => [s.value, s.short])).toEqual([
+      ["Wechselstrom 15 kV 16,7 Hz", "15 kV ~"],
+      ["Nicht elektrifiziert", "none"],
+    ]);
+  });
+
   it("shows declared states: no ETCS as not applicable, GSM-R not yet available", () => {
     expect(bandSegments(rb, band("etcs")).map((s) => [s.state, s.short])).toEqual([
       ["notApplicable", undefined],

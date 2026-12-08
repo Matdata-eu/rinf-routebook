@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { LANGUAGES, detectLang } from "../src/i18n/languages.js";
 import { readFileSync } from "node:fs";
 import { en } from "../src/i18n/en.js";
-import { fmtNumber, richTokens, setLangForTests, t, tn, tx } from "../src/i18n/index.js";
+import { fmtNumber, loadLocale, pageLang, richTokens, setLangForTests, t, tn, tx } from "../src/i18n/index.js";
 import { kindLabel, qualityLabel } from "../src/strip.js";
 
 describe("languages", () => {
@@ -22,6 +22,16 @@ describe("languages", () => {
     setLangForTests("de", { "lang.label": "Sprache" });
     expect(t("lang.label")).toBe("Sprache");
     expect(t("lang.title")).toBe("Language of the app and of the RINF code lists");
+    setLangForTests("en");
+  });
+
+  it("marks the page with the language its texts are in", async () => {
+    expect(pageLang()).toBe("en");
+    // picked, but no translation loaded: the texts are English
+    setLangForTests("de");
+    expect(pageLang()).toBe("en");
+    await loadLocale("de");
+    expect(pageLang()).toBe("de");
     setLangForTests("en");
   });
 

@@ -313,6 +313,7 @@ export function buildRoutebook({ index, route, from, to, endpointModes }: BuildR
       ...(shownLine ? { line: shownLine, lineLabel: index.lineLabel.get(shownLine) ?? shownLine } : {}),
       ...(t?.speed !== undefined ? { speed: t.speed } : {}),
       ...(pt?.params ? { params: pt.params } : {}),
+      ...(pt?.paramsEn ? { paramsEn: pt.paramsEn } : {}),
       ...(pt?.notApplicable?.length ? { notApplicable: pt.notApplicable } : {}),
       ...(pt?.notYetAvailable?.length ? { notYetAvailable: pt.notYetAvailable } : {}),
       ...(k0 !== undefined ? { kmStart: k0 } : {}),
