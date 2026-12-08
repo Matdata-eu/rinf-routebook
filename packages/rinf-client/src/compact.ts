@@ -8,7 +8,7 @@
  */
 import type { Snapshot, SnapshotMeta } from "./types.js";
 
-export { pickLang, localizeSnapshot } from "./localize.js";
+export { pickLang, pickName, localizeSnapshot } from "./localize.js";
 
 export const WEB_PARTS = ["meta", "ops", "lines", "sols", "topology", "tracks", "features", "tunnels", "geometry"] as const;
 /** Parts a bundle may lack (written by older versions): the app loads them when they are there. */

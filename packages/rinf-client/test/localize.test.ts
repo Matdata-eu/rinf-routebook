@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { SparqlClient, assembleSnapshot, conceptLabels, localizeSnapshot, pickLang, type RawResults, type Snapshot } from "@routebook/rinf-client";
+import { SparqlClient, assembleSnapshot, conceptLabels, localizeSnapshot, pickLang, pickName, type RawResults, type Snapshot } from "@routebook/rinf-client";
 import { fromWebBundle, toWebBundle } from "@routebook/rinf-client/compact";
 
 const ERA = "http://data.europa.eu/949/";
@@ -15,6 +15,22 @@ describe("pickLang", () => {
     expect(pickLang({ sv: "Oslo C", nb: "Oslo S" }, "de")).toEqual({ value: "Oslo S", lang: "nb" });
     expect(pickLang({}, "de")).toBeUndefined();
     expect(pickLang(undefined, "de")).toBeUndefined();
+  });
+});
+
+describe("pickName", () => {
+  it("does not trust an English tag on a national name", () => {
+    // Bane NOR: every name under nb and en with the same text
+    expect(pickName({ nb: "Oslo S", en: "Oslo S" }, "de")).toEqual({ value: "Oslo S", lang: "nb" });
+    expect(pickName({ nb: "Oslo S", en: "Oslo S" }, "en")).toEqual({ value: "Oslo S", lang: "nb" });
+    // Infrabel: all names tagged en only
+    expect(pickName({ en: "Bruxelles-Midi" }, "nl")).toEqual({ value: "Bruxelles-Midi", lang: "" });
+    expect(pickName({ en: "Bruxelles-Midi", "": "Bruxelles-Midi" }, "nl")).toEqual({ value: "Bruxelles-Midi", lang: "" });
+  });
+  it("keeps an English name that differs from the national one, and any other tag", () => {
+    expect(pickName({ nb: "Oslo S", en: "Oslo Central" }, "de")).toEqual({ value: "Oslo Central", lang: "en" });
+    expect(pickName({ fr: "Bruxelles-Midi", nl: "Brussel-Zuid" }, "nl")).toEqual({ value: "Brussel-Zuid", lang: "nl" });
+    expect(pickName(undefined, "nl")).toBeUndefined();
   });
 });
 
@@ -44,6 +60,7 @@ describe("language-tagged data", () => {
     expect(de.ops[0]).toMatchObject({ name: "Oslo Central", nameLang: "en" });
     expect(de.ops[1]!.name).toBe("Untagged");
     expect(de.tracks[0]!.params).toEqual({ energySupply: "Wechselstrom 15 kV 16,7 Hz", gauge: "1435" });
+    expect(de.tracks[0]!.paramsEn).toEqual({ energySupply: "AC 15kV-16.7Hz" });
     const nb = localizeSnapshot(withLabels, "nb");
     expect(nb.ops[0]).toMatchObject({ name: "Oslo S", nameLang: "nb" });
     expect(nb.tracks[0]!.params!.energySupply).toBe("AC 15kV-16.7Hz");
@@ -51,6 +68,23 @@ describe("language-tagged data", () => {
 
   it("keeps a value whose concept has no label", () => {
     expect(localizeSnapshot({ ...s, labels: [["other", { de: "x" }]] }, "de").tracks[0]!.params!.energySupply).toBe("AC 15kV-16.7Hz");
+  });
+
+  it("keeps the published text in English, and where a value is no concept", () => {
+    const track = { ...s.tracks[0]!, params: { energySupply: "AC 15kV-16.7Hz, DC 3kV" } };
+    const labels: Snapshot["labels"] = [[AC, { en: "AC 15kV-16.7Hz (raw)", de: "Wechselstrom" }]];
+    // one concept, two values: the literal next to it would be lost
+    expect(localizeSnapshot({ ...s, tracks: [track], labels }, "de").tracks[0]).toBe(track);
+    // English: the text the sync wrote stays, with no paramsEn
+    expect(localizeSnapshot({ ...s, labels }, "en").tracks[0]).toBe(s.tracks[0]);
+    expect(localizeSnapshot({ ...s, labels }, "fr").tracks[0]).toBe(s.tracks[0]);
+  });
+
+  it("keeps an untagged name that comes before a tagged one", () => {
+    const rows: RawResults = { ...r, ops: [{ op: "o3", uopid: "X", name: "Plain" }, { op: "o3", uopid: "X", name: "Tagged", nameLang: "sv" }], trackParams: [] };
+    const op = assembleSnapshot(rows, { endpoint: "e", graph: "g", country: "NOR" }).ops[0]!;
+    expect(op.names).toEqual({ "": "Plain", sv: "Tagged" });
+    expect(pickLang(op.names, "de")).toEqual({ value: "Plain", lang: "" });
   });
 
   it("carries the labels through the web bundle", () => {

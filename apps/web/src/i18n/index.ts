@@ -46,6 +46,9 @@ export async function loadLocale(code: Lang): Promise<void> {
 // every module that shows text imports this one, so the translation is in place before any of them runs
 if (current !== "en") await loadLocale(current);
 
+/** The language the page's texts are in (<html lang>): the picked one when its translation loaded, else English. */
+export const pageLang = (): Lang => (current === "en" || status !== undefined ? current : "en");
+
 /** Install a catalogue for the current language (English needs none). */
 export function useCatalogue(c: Catalogue): void {
   catalogue = c;
@@ -133,7 +136,7 @@ export function switchLang(next: string): void {
 
 /** The language picker in the header: a select with each language in its own name. */
 export function installLanguagePicker(select: HTMLSelectElement): void {
-  document.documentElement.lang = current;
+  document.documentElement.lang = pageLang();
   select.replaceChildren(
     ...LANGUAGES.map((l) => {
       const o = document.createElement("option");

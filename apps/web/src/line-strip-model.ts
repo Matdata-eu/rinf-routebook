@@ -21,13 +21,14 @@ export interface BandDef {
   id: string;
   label: string;
   /** what a segment of the band is, per stretch */
-  read: (s: Stretch) => { state: ParamState; value?: string };
+  read: (s: Stretch) => { state: ParamState; value?: string; published?: string };
+  /** the short form, read from the published (English) text where the value shows in another language */
   short?: (value: string) => string;
   /** px */
   width: number;
 }
 
-/** "AC 15kV-16.7Hz" -> "15 kV ~", "DC 3kV" -> "3 kV =", "Not electrified" -> "none". */
+/** "AC 15kV-16.7Hz" -> "15 kV ~", "DC 3kV" -> "3 kV =", "Not electrified" -> "none". Reads RINF's English label. */
 export function shortEnergy(v: string): string {
   if (/not electrified/i.test(v)) return "none";
   const m = /(AC|DC)\s*([\d.,]+)\s*kV/i.exec(v);
@@ -66,7 +67,9 @@ export const BANDS: BandDef[] = [
     width: 60,
     read: (s) => {
       const v = energyOf(s);
-      return v ? { state: "value", value: v } : stateOfKeys(s, ["energySupply", "contactLine"]);
+      if (!v) return stateOfKeys(s, ["energySupply", "contactLine"]);
+      const published = s.params?.energySupply !== undefined ? s.paramsEn?.energySupply : s.paramsEn?.contactLine;
+      return { state: "value", value: v, ...(published !== undefined ? { published } : {}) };
     },
     short: shortEnergy,
   },
@@ -103,13 +106,13 @@ export const BANDS: BandDef[] = [
 export function bandSegments(rb: Pick<Routebook, "stretches" | "length">, band: Pick<BandDef, "read" | "short">): BandSegment[] {
   const out: BandSegment[] = [];
   for (const s of rb.stretches ?? []) {
-    const { state, value } = band.read(s);
+    const { state, value, published } = band.read(s);
     const last = out.at(-1);
     if (last && last.state === state && last.value === value && Math.abs(last.end - s.start) < 1) {
       last.end = s.end;
       continue;
     }
-    out.push({ start: s.start, end: s.end, state, ...(value !== undefined ? { value, short: band.short ? band.short(value) : value } : {}) });
+    out.push({ start: s.start, end: s.end, state, ...(value !== undefined ? { value, short: band.short ? band.short(published ?? value) : value } : {}) });
   }
   return out;
 }

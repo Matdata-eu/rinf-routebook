@@ -364,7 +364,8 @@ export function assembleSnapshot(
     const had = ops.get(row.op);
     if (had) {
       if (had.lon === undefined && p) Object.assign(had, p);
-      if (row.name && row.nameLang !== undefined && !had.names?.[row.nameLang]) had.names = { ...(had.names ?? {}), [row.nameLang]: row.name };
+      // a first row with an untagged name left no `names`: keep that name next to the tagged one
+      if (row.name && row.nameLang !== undefined && !had.names?.[row.nameLang]) had.names = { ...(had.names ?? (had.name ? { "": had.name } : {})), [row.nameLang]: row.name };
       continue;
     }
     ops.set(row.op, {

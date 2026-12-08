@@ -9,4 +9,4 @@ export * from "./network-index.js";
 export * from "./era.js";
 export * from "./environments.js";
 export * from "./compact.js";
-export { pickLang, localizeSnapshot } from "./localize.js";
+export { pickLang, pickName, localizeSnapshot } from "./localize.js";
