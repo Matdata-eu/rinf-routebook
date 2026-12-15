@@ -25,14 +25,18 @@ say() { echo "$(date -u +%FT%TZ) $*" | tee -a "$LOG"; }
 setting() { { grep "^$1=" "$DEV/.env" || true; } | tail -1 | cut -d= -f2-; }
 
 SOURCE=$(setting ROUTEBOOK_DEV_SOURCE); SOURCE="${SOURCE:-ghcr.io/matdata-eu/rinf-routebook:edge}"
-PORT=$(setting ROUTEBOOK_DEV_PORT); PORT="${PORT:-8099}"
 SOURCE_URL="${ROUTEBOOK_DEV_SOURCE_URL:-https://codeload.github.com/Matdata-eu/rinf-routebook/tar.gz}"
 
 compose() {   # compose <release folder> <args...>
   local rel=$1; shift
   (cd "$rel" && docker compose -p "$PROJECT" --env-file "$DEV/.env" -f deploy/dev/docker-compose.yml "$@")
 }
-healthy() { curl -fsS -m 10 "http://127.0.0.1:$PORT/healthz" >/dev/null 2>&1; }
+# Asked inside the container, so another service on the same host port can never answer for it.
+healthy() {
+  local id; id=$(docker ps -q --filter "label=com.docker.compose.project=$PROJECT" \
+    --filter "label=com.docker.compose.service=routebook" | head -1)
+  [ -n "$id" ] && docker exec "$id" wget -qO- -T 10 http://127.0.0.1:8080/healthz 2>/dev/null | grep -q '"ok":true'
+}
 wait_healthy() { for _ in $(seq 60); do healthy && return 0; sleep 10; done; return 1; }
 image_id() { docker image inspect -f '{{.Id}}' "$1" 2>/dev/null || true; }
 revision() { docker image inspect -f '{{index .Config.Labels "org.opencontainers.image.revision"}}' "$1" 2>/dev/null || true; }
