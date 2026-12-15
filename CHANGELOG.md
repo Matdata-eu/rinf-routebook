@@ -4,6 +4,10 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ## [Unreleased]
 
+### Added
+
+- **Automatic deploys of each release** on routebook.matdata.eu: `deploy/matdata/install.sh` sets up a systemd timer that runs `update.sh` every 15 minutes. It follows the `latest` image (moved only by a release tag), starts a new release with that tag's deploy files, and goes back to the release before when `/healthz` does not answer within 10 minutes. The compose file of `deploy/matdata` now takes the data volume or folder, host address, container name and memory limit from `.env`, and runs on Docker's default bridge. Closes #64.
+
 ## [1.1.0] - 2026-12-15
 
 ### Upgrading
