@@ -16,7 +16,7 @@ REPO=$(cd "$(dirname "$0")/../.." && pwd)
 PROJECT=routebook-dev
 : "${ROUTEBOOK_DEV_PORT:=8098}"
 [ "$(id -u)" = 0 ] || { echo "run as root (sudo)" >&2; exit 1; }
-for cmd in docker curl flock tar; do
+for cmd in docker curl flock tar ss; do
   command -v "$cmd" >/dev/null || { echo "$cmd is missing" >&2; exit 1; }
 done
 install -d -m 755 "$DEV" "$DEV/releases"
@@ -74,6 +74,8 @@ UNIT
 systemctl daemon-reload
 systemctl enable routebook-dev-update.timer >/dev/null
 
+# A run by hand tries main's newest build again, also one update.sh skipped as not healthy.
+rm -f "$DEV/skip"
 say "first update (pulls main's image, starts dev, waits for it to answer)"
 if "$DEV/update.sh" && [ -L "$DEV/current" ]; then
   systemctl start routebook-dev-update.timer
