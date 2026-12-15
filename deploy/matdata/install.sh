@@ -19,7 +19,7 @@ set -euo pipefail
 HOME_="${ROUTEBOOK_HOME:-/opt/rinf-routebook}"
 REPO=$(cd "$(dirname "$0")/../.." && pwd)
 [ "$(id -u)" = 0 ] || { echo "run as root (sudo)" >&2; exit 1; }
-for cmd in docker curl flock tar sort; do
+for cmd in docker curl flock tar sort ss; do
   command -v "$cmd" >/dev/null || { echo "$cmd is missing" >&2; exit 1; }
 done
 install -d -m 755 "$HOME_" "$HOME_/releases"
@@ -31,18 +31,23 @@ if [ ! -f "$HOME_/.env" ]; then
     read -rsp "Esri API key (ArcGIS Location Platform, Basemaps; empty for none): " key; echo
   fi
   umask 077
-  {
-    sed "s|^ESRI_API_KEY=.*|ESRI_API_KEY=$key|" "$REPO/deploy/matdata/.env.example"
-    echo
-    echo "# --- set by install.sh"
-    for var in ROUTEBOOK_DATA ROUTEBOOK_PORT ROUTEBOOK_HOST_IP ROUTEBOOK_CONTAINER; do
-      [ -n "${!var:-}" ] && echo "$var=${!var}"
-    done
-  } > "$HOME_/.env"
+  { sed "s|^ESRI_API_KEY=.*|ESRI_API_KEY=$key|" "$REPO/deploy/matdata/.env.example"; echo; echo "# --- set by install.sh"; } > "$HOME_/.env"
   umask 022
   say "wrote $HOME_/.env"
 fi
+# The settings given to this run replace the ones in .env (a rerun can fix a wrong port).
+for var in ROUTEBOOK_DATA ROUTEBOOK_PORT ROUTEBOOK_HOST_IP ROUTEBOOK_CONTAINER; do
+  [ -n "${!var:-}" ] || continue
+  if grep -q "^$var=" "$HOME_/.env"; then sed -i "s|^$var=.*|$var=${!var}|" "$HOME_/.env"
+  else echo "$var=${!var}" >> "$HOME_/.env"; fi
+done
 chmod 600 "$HOME_/.env"
+port=$({ grep '^ROUTEBOOK_PORT=' "$HOME_/.env" || true; } | tail -1 | cut -d= -f2-); port="${port:-8081}"
+ours=$(docker ps -q --filter "label=com.docker.compose.project=rinf-routebook" | head -1)
+if [ -z "$ours" ] && ss -tlnH "sport = :$port" | grep -q .; then
+  echo "port $port is taken; give another with ROUTEBOOK_PORT=..." >&2; exit 1
+fi
+say "settings: $(grep -E '^ROUTEBOOK_(DATA|PORT|HOST_IP|CONTAINER)=' "$HOME_/.env" | xargs)"
 
 install -m 755 "$REPO/deploy/matdata/update.sh" "$HOME_/update.sh"
 # The deploy files for a release that predates automatic deploys (update.sh uses them then).

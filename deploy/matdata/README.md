@@ -56,7 +56,7 @@ sudo ROUTEBOOK_DATA=/docker-volumes/rinf-routebook/data ROUTEBOOK_PORT=8091 ROUT
      ROUTEBOOK_CONTAINER=rinf-routebook bash /tmp/rinf-routebook-main/deploy/matdata/install.sh   # asks for the Esri key
 ```
 
-[`install.sh`](install.sh) writes `/opt/rinf-routebook/.env` (mode 600) from `.env.example` with these settings and the key, installs the timer, and runs `update.sh` once, which starts the latest release. Leave the settings out for a new instance with a named volume on `127.0.0.1:8081`.
+[`install.sh`](install.sh) writes `/opt/rinf-routebook/.env` (mode 600) from `.env.example` with these settings and the key, installs the timer, and runs `update.sh` once, which starts the latest release. Leave the settings out for a new instance with a named volume on `127.0.0.1:8081`. Run `install.sh` again with other settings to change them: it writes the ones it is given into `.env` and starts the release again. A new host folder for `ROUTEBOOK_DATA` must belong to uid 1000 (`chown -R 1000:1000`). `update.sh` asks `/healthz` inside the container, so another service on the same host port cannot pass for RouteBook.
 
 - Update now: `sudo /opt/rinf-routebook/update.sh`.
 - What runs and what happened: `tail /opt/rinf-routebook/status.log`, `journalctl -u rinf-routebook-update`.

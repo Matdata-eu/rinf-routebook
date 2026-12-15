@@ -27,7 +27,6 @@ setting() { { grep "^$1=" "$HOME_/.env" || true; } | tail -1 | cut -d= -f2-; }
 
 FOLLOW=$(setting ROUTEBOOK_FOLLOW); FOLLOW="${FOLLOW:-ghcr.io/matdata-eu/rinf-routebook:latest}"
 REPO_IMAGE="${FOLLOW%:*}"
-PORT=$(setting ROUTEBOOK_PORT); PORT="${PORT:-8081}"
 SOURCE_URL="${ROUTEBOOK_SOURCE_URL:-https://codeload.github.com/Matdata-eu/rinf-routebook/tar.gz}"
 
 compose() {   # compose <release folder> <version> <args...>
@@ -35,7 +34,12 @@ compose() {   # compose <release folder> <version> <args...>
   (cd "$rel" && ROUTEBOOK_IMAGE="$REPO_IMAGE:$v" docker compose -p "$PROJECT" --env-file "$HOME_/.env" \
     -f deploy/matdata/docker-compose.yml "$@")
 }
-healthy() { curl -fsS -m 10 "http://127.0.0.1:$PORT/healthz" >/dev/null 2>&1; }
+# Asked inside the container, so another service on the same host port can never answer for it.
+healthy() {
+  local id; id=$(docker ps -q --filter "label=com.docker.compose.project=$PROJECT" \
+    --filter "label=com.docker.compose.service=routebook" | head -1)
+  [ -n "$id" ] && docker exec "$id" wget -qO- -T 10 http://127.0.0.1:8080/healthz 2>/dev/null | grep -q '"ok":true'
+}
 wait_healthy() { for _ in $(seq 60); do healthy && return 0; sleep 10; done; return 1; }
 
 # --- 1: the newest release
