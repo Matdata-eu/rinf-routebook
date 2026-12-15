@@ -1,6 +1,6 @@
 {
   "name": "@routebook/cli",
-  "version": "0.1.0",
+  "version": "1.1.0",
   "description": "Command line: fetch a RINF snapshot and print a routebook between two operational points",
   "license": "MIT",
   "private": true,
