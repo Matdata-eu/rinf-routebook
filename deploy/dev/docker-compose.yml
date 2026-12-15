@@ -1,0 +1,62 @@
+# routebook-dev.matdata.eu: a second RouteBook that follows main (deploy/dev/README.md).
+# update.sh starts it from a release folder of main's newest build:
+#
+#   docker compose -p routebook-dev --env-file /opt/routebook-dev/.env -f deploy/dev/docker-compose.yml up -d
+#
+# Its own data volume, network and settings: nothing is shared with routebook.matdata.eu. It has
+# memory and CPU caps, a quarter of the CPU weight when the host is busy and a high OOM score, so
+# when memory runs out the kernel kills dev first. No public origin: the only way in is the
+# Cloudflare Tunnel below, behind Cloudflare Access.
+name: routebook-dev
+
+x-dev-limits: &dev
+  cpu_shares: 256
+  oom_score_adj: 500
+
+services:
+  routebook:
+    <<: *dev
+    # update.sh tags each new build of main (ghcr.io/matdata-eu/rinf-routebook:edge) as :current
+    # and keeps the one before as :previous, to go back to when the new one is not healthy.
+    image: routebook-dev:current
+    pull_policy: never
+    restart: unless-stopped
+    # loopback only, for update.sh's health check; the public way in is cloudflared
+    ports:
+      - "127.0.0.1:${ROUTEBOOK_DEV_PORT:-8098}:8080"
+    environment:
+      # fewer datasets than production: dev is for trying changes, not for all of RINF
+      ROUTEBOOK_DATASETS: ${ROUTEBOOK_DATASETS:-NOR,SWE}
+      ROUTEBOOK_ENVIRONMENTS: ${ROUTEBOOK_ENVIRONMENTS:-prod,uat}
+      ROUTEBOOK_UAT_DATASETS: ${ROUTEBOOK_UAT_DATASETS:-}
+      ROUTEBOOK_SYNC_MINUTES: ${ROUTEBOOK_SYNC_MINUTES:-60}
+      # behind cloudflared: the tile rate limit counts users (X-Forwarded-For), not the tunnel
+      ROUTEBOOK_TRUST_PROXY: "1"
+      NODE_OPTIONS: ${ROUTEBOOK_DEV_NODE_OPTIONS:---max-old-space-size=2560}
+      # optional: without it, dev has no Esri aerial background
+      ESRI_API_KEY: ${ESRI_API_KEY:-}
+      TZ: Europe/Brussels
+    volumes:
+      - data:/data
+      - ./config.json:/config/config.json:ro
+      - ../matdata/privacy.html:/config/privacy.html:ro
+    mem_limit: ${ROUTEBOOK_DEV_MEM:-3g}
+    cpus: ${ROUTEBOOK_DEV_CPUS:-1}
+
+  # The way in: a Cloudflare Tunnel, as rinf-atlas-dev.matdata.eu and dev.viaferra.eu. It dials out
+  # to Cloudflare and passes requests to the routebook container on this compose network; the
+  # tunnel's route (service http://routebook:8080) and Access are set in the Zero Trust dashboard,
+  # which checks the login before a request reaches the tunnel.
+  cloudflared:
+    <<: *dev
+    image: cloudflare/cloudflared:${ROUTEBOOK_DEV_CLOUDFLARED_VERSION:-2026.12.0}
+    restart: unless-stopped
+    command: tunnel --no-autoupdate run
+    environment:
+      TUNNEL_TOKEN: ${ROUTEBOOK_DEV_TUNNEL_TOKEN:?set ROUTEBOOK_DEV_TUNNEL_TOKEN in /opt/routebook-dev/.env (Zero Trust, Networks, Tunnels)}
+    depends_on: [routebook]
+    mem_limit: 256m
+    cpus: 0.5
+
+volumes:
+  data:

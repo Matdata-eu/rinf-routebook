@@ -1,8 +1,9 @@
 name: Docker image
 
 # Builds the image on every pull request, and publishes it to the GitHub Container
-# Registry (ghcr.io/<owner>/<repo>) for pushes to main (tag "edge") and for version
-# tags v1.2.3 (tags "1.2.3", "1.2" and "latest").
+# Registry (ghcr.io/<owner>/<repo>) for pushes to main (tags "edge" and "sha-<commit>")
+# and for version tags v1.2.3 (tags "1.2.3", "1.2" and "latest"). routebook-dev.matdata.eu
+# follows "edge" (deploy/dev/README.md).
 on:
   push:
     branches: [main]
@@ -38,6 +39,7 @@ jobs:
           images: ghcr.io/${{ github.repository }}
           tags: |
             type=edge,branch=main
+            type=sha,enable=${{ github.ref == 'refs/heads/main' }}
             type=semver,pattern={{version}}
             type=semver,pattern={{major}}.{{minor}}
             type=ref,event=pr

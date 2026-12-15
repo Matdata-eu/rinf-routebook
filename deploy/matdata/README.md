@@ -9,6 +9,8 @@ This folder is the configuration of the public demo that [Matdata](https://matda
 | `privacy.html` | the privacy statement: Matdata as publisher and host, the map providers, no tracking |
 | `.env.example` | `ESRI_API_KEY` and the host port |
 
+A second instance that follows `main`, routebook-dev.matdata.eu, is set up from [`../dev/`](../dev/README.md).
+
 ## Running it
 
 ```bash
