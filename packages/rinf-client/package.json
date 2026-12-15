@@ -1,6 +1,6 @@
 {
   "name": "@routebook/rinf-client",
-  "version": "0.1.0",
+  "version": "1.1.0",
   "description": "SPARQL client and offline snapshot cache for the ERA RINF knowledge graph",
   "license": "MIT",
   "type": "module",

@@ -4,6 +4,12 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-15
+
+### Upgrading
+
+- The bundle format changed several times (`FETCH_VERSION` 5 to 8 since 1.0.0), so the first sync after the upgrade fetches every dataset again. Expect the first pass to take as long as a fresh install; the previous data stays on offer until each dataset is replaced.
+
 ### Added
 
 - **A dev environment that follows `main`**, routebook-dev.matdata.eu, like RINF Atlas, TripleTrail and ViaFerra have: `deploy/dev/` is a Compose project of its own (`routebook-dev`, its own data volume, a few countries of PROD and UAT, memory and CPU caps) reached only through a Cloudflare Tunnel behind Cloudflare Access. A systemd timer on the server runs `update.sh` every 5 minutes: it pulls `edge`, starts a new build with that commit's deploy files and goes back to the build before when the new one is not healthy. Nothing pushes to the server. Each build of `main` is now also tagged `sha-<commit>`. Closes #60.
@@ -20,13 +26,19 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 - **Route book contents (TSI OPE D2)** in the routebook panel: every element of Appendix D2 of the TSI OPE (what the infrastructure manager provides for the route book) with its state on this route: shown, partly published, not applicable, not yet available or not published (as the IM declares in RINF), none on this route, not in Routebook yet, or not in RINF. The catalogue is `D2_ELEMENTS` and `d2Contents(routebook)` in `@routebook/routebook`. Part of #16.
 - **RINF UAT next to PROD**, as in RINF Atlas: `ROUTEBOOK_ENVIRONMENTS=prod,uat` serves ERA's acceptance environment next to the published register, with a PROD / UAT switch next to the app's name and `?env=uat` in the URL. UAT is fetched from its own endpoint into `<data>/uat/web`, served under `uat/`, cached apart offline, and marked amber, in the page title and in the printed footer. One sync keeps both current, one environment after the other (`routebook sync --env prod,uat`; `ROUTEBOOK_UAT_DATASETS`, `ROUTEBOOK_UAT_SPARQL_ENDPOINT`, `ROUTEBOOK_UAT_DATASETS_API`); the CLI takes `--env uat` for every command. The Datasets dialog names the environment and `/healthz` reports UAT under `environments`.
 
+### Changed
+
+- **The disclaimer stays in English in every language.** Its banner, notice and print stamp are legal text, so the app shows the English wording until someone has checked a translation; in other languages the notice says so in the user's language. Buttons stay translated.
+
 ### Fixed
 
 - **Operational point names carry the language they are in.** An IM's English tag on a national name is no longer trusted: "Oslo S" (tagged Norwegian and English by Bane NOR) is marked Norwegian, and names tagged English only (all of Infrabel's) get no language mark. A name without a language tag is kept when the same point also has a tagged name.
 - **Code list values are never lost or reshuffled by the language.** A parameter with a value outside the code list keeps its published text, English keeps the text as the sync wrote it, and the line strip's energy band reads its short form ("15 kV ~") from the English label whatever the language. The page says it is in the picked language (`<html lang>`) only when that translation loaded.
 - **Fetching Norway** failed with "Cannot create a string longer than 0x1fffffe8 characters": the platform query joined every platform edge without a height to every label in ERA's code lists (1.16 million rows instead of 1,508). The height label is now looked up only where the edge has a height. Part of #16.
 
-- The Datasets dialog's **Atlas** links now open RINF Atlas filtered on the dataset (Atlas reads its state from the URL hash: `#env=…&ds=…`), in the same environment.
+## [1.0.0] - 2026-11-21
+
+### Added
 
 - **Plugins run**: config.json `plugins` names ES modules (served by the deployment from `<data>/plugins/`, `ROUTEBOOK_PLUGINS_DIR`) that the web app loads at start-up; their item providers extend every routebook, their overlays are drawn on the map and `costModel` picks one of their cost models. A plugin that fails is skipped with a note, and the core routebook is still shown. The CLI takes `route --plugin <module>` and `--cost <plugin model>`. New guide `docs/plugins.md` and an example, `examples/plugins/km-markers.js`.
 - Server: a Content-Security-Policy on HTML pages (`contentSecurityPolicy` replaces it or switches it off); the tile proxy refuses cross-site requests, limits each client (`ROUTEBOOK_TILE_RATE`, default 1200 tiles a minute) and keeps a shared tile cache (`ROUTEBOOK_TILE_CACHE_MB`, default 64); `ROUTEBOOK_TRUST_PROXY` behind a reverse proxy. The privacy statement takes `html`.
@@ -76,7 +88,6 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ### Changed
 
-- **The disclaimer stays in English in every language.** Its banner, notice and print stamp are legal text, so the app shows the English wording until someone has checked a translation; in other languages the notice says so in the user's language. Buttons stay translated.
 - **Privacy statement:** `text` is now always plain text (escaped). HTML that was given as `text` must move to `html` or an `.html` file.
 - The sync no longer writes full snapshots (`<data>/snapshots/`, as large again as the bundles) unless `--keep-snapshots` or `ROUTEBOOK_KEEP_SNAPSHOTS` asks for them; only the CLI's `route`, `stats` and `bundle` read them. Existing snapshot folders are left alone and can be deleted.
 - The sync and `fetch-all` rebuild the network index once at the end of a pass (and every 10 minutes during a long one) instead of after every dataset.
@@ -116,6 +127,7 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ### Fixed
 
+- The Datasets dialog's **Atlas** links now open RINF Atlas filtered on the dataset (Atlas reads its state from the URL hash: `#env=…&ds=…`), in the same environment.
 - Routes keep to the through track of a station instead of a slow passing loop or platform track that is a few metres shorter: running tracks below 80 km/h cost `80/speed` per metre in the default cost model (`slowSpeed`). The routebook no longer reports the loop's electrification as a change (Blaker, or the start on the non-electrified track 3 at Sørumsand towards Mysen). `RoutingGraph.breaks()` checks that a route is one continuous movement, and the web app refuses one that is not.
 - A request with malformed percent-encoding (`GET /%`) crashed the whole server; it now gets 400 or 404, and errors while reading a file no longer stop the process.
 - Safari stopped updating the URL (and threw) while the Strip view's train was running: the URL is now written at most twice a second.
@@ -149,3 +161,7 @@ First preview, Norway (Bane NOR) only.
   - Routing in the browser and a routebook strip with speed and gradient bands; clicking an item pans the map.
   - Tablet layout and a print/PDF stylesheet.
 - `pnpm demo` (offline-capable local demo), `docs/demo.md`, headless screenshots.
+
+[Unreleased]: https://github.com/Matdata-eu/rinf-routebook/compare/v1.1.0...HEAD
+[1.1.0]: https://github.com/Matdata-eu/rinf-routebook/compare/v1.0.0...v1.1.0
+[1.0.0]: https://github.com/Matdata-eu/rinf-routebook/releases/tag/v1.0.0
