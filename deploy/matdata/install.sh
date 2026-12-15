@@ -50,8 +50,19 @@ fi
 # A host folder for the data must belong to the image's node user (uid 1000), or the sync cannot
 # write; Docker creates a missing one as root.
 data=$({ grep '^ROUTEBOOK_DATA=' "$HOME_/.env" || true; } | tail -1 | cut -d= -f2-)
+# Only a folder this script creates, or an empty one: never hand over a tree that holds other things.
 if [[ "$data" == /* ]]; then
-  install -d "$data" && chown -R 1000:1000 "$data"
+  case "$(realpath -m "$data")" in
+    /|/bin|/boot|/dev|/etc|/home|/lib*|/opt|/proc|/root|/run|/sbin|/srv|/sys|/tmp|/usr|/var|/docker-volumes)
+      echo "ROUTEBOOK_DATA=$data is not a folder of its own; give a dedicated one" >&2; exit 1;;
+  esac
+  if [ ! -e "$data" ]; then
+    install -d -o 1000 -g 1000 "$data"
+  elif [ -z "$(ls -A "$data")" ]; then
+    chown 1000:1000 "$data"
+  elif [ "$(stat -c %u "$data")" != 1000 ]; then
+    echo "note: $data is not empty and not owned by uid 1000; the sync needs to write there" >&2
+  fi
 fi
 say "settings: $(grep -E '^ROUTEBOOK_(DATA|PORT|HOST_IP|CONTAINER)=' "$HOME_/.env" | xargs)"
 
