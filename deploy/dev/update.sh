@@ -89,10 +89,11 @@ if start "$REL" && wait_healthy; then
 fi
 
 compose "$REL" logs --tail 40 routebook >>"$LOG" 2>&1 || true
-echo "$new" > "$DEV/skip"
+# With nothing to go back to (a first install), the next run tries this build again.
 if [ -z "$cur" ] || [ -z "$cur_rel" ] || [ ! -d "$cur_rel" ]; then
   say "FAILED: main $short did not start or is not healthy after 10 minutes (no earlier build to go back to)"; exit 1
 fi
+echo "$new" > "$DEV/skip"
 say "FAILED: main $short did not start or is not healthy after 10 minutes; going back to $cur_short"
 docker tag "$cur" routebook-dev:current
 if start "$cur_rel" && wait_healthy; then say "back on $cur_short; main $short is skipped until main moves on"
