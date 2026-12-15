@@ -47,6 +47,12 @@ ours=$(docker ps -q --filter "label=com.docker.compose.project=rinf-routebook" |
 if [ -z "$ours" ] && ss -tlnH "sport = :$port" | grep -q .; then
   echo "port $port is taken; give another with ROUTEBOOK_PORT=..." >&2; exit 1
 fi
+# A host folder for the data must belong to the image's node user (uid 1000), or the sync cannot
+# write; Docker creates a missing one as root.
+data=$({ grep '^ROUTEBOOK_DATA=' "$HOME_/.env" || true; } | tail -1 | cut -d= -f2-)
+if [[ "$data" == /* ]]; then
+  install -d "$data" && chown -R 1000:1000 "$data"
+fi
 say "settings: $(grep -E '^ROUTEBOOK_(DATA|PORT|HOST_IP|CONTAINER)=' "$HOME_/.env" | xargs)"
 
 install -m 755 "$REPO/deploy/matdata/update.sh" "$HOME_/update.sh"
