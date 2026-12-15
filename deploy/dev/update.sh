@@ -25,7 +25,7 @@ say() { echo "$(date -u +%FT%TZ) $*" | tee -a "$LOG"; }
 setting() { { grep "^$1=" "$DEV/.env" || true; } | tail -1 | cut -d= -f2-; }
 
 SOURCE=$(setting ROUTEBOOK_DEV_SOURCE); SOURCE="${SOURCE:-ghcr.io/matdata-eu/rinf-routebook:edge}"
-PORT=$(setting ROUTEBOOK_DEV_PORT); PORT="${PORT:-8098}"
+PORT=$(setting ROUTEBOOK_DEV_PORT); PORT="${PORT:-8099}"
 SOURCE_URL="${ROUTEBOOK_DEV_SOURCE_URL:-https://codeload.github.com/Matdata-eu/rinf-routebook/tar.gz}"
 
 compose() {   # compose <release folder> <args...>

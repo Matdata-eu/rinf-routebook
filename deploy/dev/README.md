@@ -26,8 +26,8 @@ needs no open port, no reverse proxy entry and no A or AAAA record.
   release that runs), `status.log`.
 - The compose project `routebook-dev` ([`docker-compose.yml`](docker-compose.yml)): RouteBook on
   the local image tag `routebook-dev:current`, its own `data` volume and network, and `cloudflared`.
-- One loopback port, `127.0.0.1:8098`, for `update.sh`'s health check (`ROUTEBOOK_DEV_PORT`;
-  on the Hetzner host 8079 to 8097 are taken by production Atlas, ViaFerra, the TripleTrail demo
+- One loopback port, `127.0.0.1:8099`, for `update.sh`'s health check (`ROUTEBOOK_DEV_PORT`;
+  on the Hetzner host 8010, 8011 and 8079 to 8098 are taken by production Atlas, ViaFerra, the TripleTrail demo
   and dev, and Atlas dev).
 - The systemd units `routebook-dev-update.service` and `.timer`, which run
   [`update.sh`](update.sh) every 5 minutes.
