@@ -23,7 +23,7 @@ services:
     restart: unless-stopped
     # loopback only, for update.sh's health check; the public way in is cloudflared
     ports:
-      - "127.0.0.1:${ROUTEBOOK_DEV_PORT:-8098}:8080"
+      - "127.0.0.1:${ROUTEBOOK_DEV_PORT:-8099}:8080"
     environment:
       # fewer datasets than production: dev is for trying changes, not for all of RINF
       ROUTEBOOK_DATASETS: ${ROUTEBOOK_DATASETS:-NOR,SWE}

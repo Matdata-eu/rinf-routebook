@@ -14,7 +14,7 @@ set -euo pipefail
 DEV="${ROUTEBOOK_DEV_HOME:-/opt/routebook-dev}"
 REPO=$(cd "$(dirname "$0")/../.." && pwd)
 PROJECT=routebook-dev
-: "${ROUTEBOOK_DEV_PORT:=8098}"
+: "${ROUTEBOOK_DEV_PORT:=8099}"
 [ "$(id -u)" = 0 ] || { echo "run as root (sudo)" >&2; exit 1; }
 for cmd in docker curl flock tar ss; do
   command -v "$cmd" >/dev/null || { echo "$cmd is missing" >&2; exit 1; }
