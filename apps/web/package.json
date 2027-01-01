@@ -12,7 +12,7 @@
     "preview": "vite preview"
   },
   "dependencies": {
-    "@fontsource/barlow": "^5.3.0",
+    "@fontsource/barlow": "^6.0.0",
     "@protomaps/basemaps": "^5.7.2",
     "@routebook/core-extensions": "workspace:*",
     "@routebook/rinf-client": "workspace:*",
