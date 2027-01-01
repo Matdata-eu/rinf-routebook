@@ -19,11 +19,11 @@
     "@routebook/routebook": "workspace:*",
     "@routebook/routing": "workspace:*",
     "@routebook/schematic": "workspace:*",
-    "highs": "^1.16.0",
-    "maplibre-gl": "^6.19.0",
+    "highs": "^1.16.1",
+    "maplibre-gl": "^6.23.1",
     "pmtiles": "^4.5.0"
   },
   "devDependencies": {
-    "vite": "^8.3.6"
+    "vite": "^8.4.6"
   }
 }
